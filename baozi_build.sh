@@ -19,7 +19,7 @@ g++ -std=c++17 -fPIC -O2 -Wall -Wextra -I"$DIR" \
   -I"$SYS" -I"$SYS/QtCore" -I"$SYS/QtGui" -I"$SYS/QtWidgets" -I"$SYS/QtNetwork" \
   -I"$EXT" -I"$EXT/QtWebEngineWidgets" -I"$EXT/QtWebEngineCore" -I"$EXT/QtWebChannel" \
   -o "$DIR/baozi" \
-  -DBAOZI_VERSION=\"0.9.20\" \
+  -DBAOZI_VERSION=\"0.9.21\" \
   "$DIR/baozi.cpp" "$DIR/baozi_preview.cpp" "$DIR/baozi_acp.cpp" "$DIR/baozi_bridge.cpp" "$DIR/baozi_registry.cpp" "$DIR/baozi_ask.cpp" \
   "$DIR/moc_baozi_acp.cpp" "$DIR/moc_baozi_bridge.cpp" "$DIR/moc_baozi_registry.cpp" "$DIR/moc_baozi_ask.cpp" \
   $LIBS -l:libQt6WebChannel.so.6

@@ -1317,17 +1317,31 @@ function renderStepCode(st){
     const mv=mediaFromOut(st.out);
     if(mv.items.length){
       const wall=el('div','imgwall');
-      mv.items.slice(0,30).forEach(it=>{
+      // 一次搜索能回来二十多张图，全部同时拉会撞上 CDN 的瞬时并发限制，
+      // 表现是"头一张就裂"。所以错峰设 src，失败再补一次，两次都失败才降级成占位。
+      mv.items.slice(0,30).forEach((it,idx)=>{
         const cell=el('div','cell');
         const a=document.createElement('a');
         a.href=(imgSrc(it.src)||imgSrc(it.img));
         a.target='_blank'; a.rel='noopener'; a.title=it.cap||it.img;
         const im=document.createElement('img');
-        im.src=it.img; im.loading='lazy'; im.referrerPolicy='no-referrer';
-        im.onerror=()=>{ const b=el('div','bad','加载失败 · 点开原图'); if(a.parentNode===cell) cell.replaceChild(b,a); };
+        im.loading='lazy'; im.referrerPolicy='no-referrer';
+        let tries=0, dead=false;
+        im.onerror=()=>{
+          if(dead) return;
+          if(++tries<3){
+            setTimeout(()=>{ if(dead) return; im.removeAttribute('src'); setTimeout(()=>{ if(!dead) im.src=it.img; },150); }, 800*tries);
+            return;
+          }
+          dead=true;
+          const b=el('div','bad','加载失败 · 点开原图');
+          if(a.parentNode===cell) cell.replaceChild(b,a);
+        };
+        im.onload=()=>{ tries=0; };
         a.appendChild(im); cell.appendChild(a);
         if(it.cap) cell.appendChild(el('div','cap',it.cap));
         wall.appendChild(cell);
+        setTimeout(()=>{ if(!dead) im.src=it.img; }, Math.min(idx*70, 1400));
       });
       st.box.appendChild(wall);
       if(mv.rest) st.box.appendChild(el('pre','out',mv.rest));

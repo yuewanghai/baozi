@@ -76,6 +76,12 @@
   </screenshots>
 
   <releases>
+    <release version="0.9.21" date="2026-12-12">
+      <description>
+        <p>Tool-card thumbnails load in a staggered queue and retry twice before showing the placeholder, so a burst of twenty search images no longer leaves the first cell broken.</p>
+        <p xml:lang="zh-CN">工具卡缩略图改为错峰加载并自动重试两次，一次搜索回来二十多张图时不会再出现头几张裂图。</p>
+      </description>
+    </release>
     <release version="0.9.20" date="2026-12-12">
       <description>
         <p>Ask card: submitting is gated on a real answer. With choice blocks the confirm button stays disabled until something is picked, and free-text cards require non-empty input, so an empty submit can no longer be read as consent.</p>
