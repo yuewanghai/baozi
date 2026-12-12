@@ -1,0 +1,21 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+body{margin:0;background:#fff;font:15px/1.8 "Noto Sans CJK SC",sans-serif;color:#1f2329}
+#doc{padding:24px 26px}
+#doc h1{font-size:22px;margin:.6em 0 .5em}
+#doc h2{font-size:18px;margin:.8em 0 .4em}
+#doc p{margin:.6em 0}
+#doc table{border-collapse:collapse;margin:.8em 0}
+#doc td,#doc th{border:1px solid #d0d5dd;padding:4px 10px}
+#doc img{max-width:100%}
+</style></head><body><div id="doc">loading…</div>
+<script src="./mammoth.browser.min.js"></script>
+<script>
+(async function(){
+  try{
+    const buf = await (await fetch('./sample.docx')).arrayBuffer();
+    const r = await mammoth.convertToHtml({arrayBuffer: buf});
+    document.getElementById('doc').innerHTML = r.value;
+    document.title = 'docx ok ' + r.value.length;
+  }catch(e){ document.getElementById('doc').textContent = 'ERR '+e; }
+})();
+</script></body></html>

@@ -1,0 +1,12 @@
+# 构建产物：源码仓库不装二进制
+/chatwin
+*.deb
+*.moc
+moc_*.cpp
+*.o
+*.so
+# 运行期残留与本地备份
+/_cw_run/
+*.bak.*
+# Rust 代理的构建目录
+/proxy-rs/target/

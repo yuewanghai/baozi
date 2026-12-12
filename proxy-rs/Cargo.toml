@@ -1,0 +1,15 @@
+[package]
+name = "acp-ask-proxy"
+version = "0.3.0"
+edition = "2021"
+description = "ACP man-in-the-middle that turns permission prompts into local desktop dialogs"
+
+[dependencies]
+serde_json = "1"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

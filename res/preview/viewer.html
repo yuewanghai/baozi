@@ -1,0 +1,208 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:#f2f4f7}
+body{font:13px/1.6 "Noto Sans CJK SC","Source Han Sans SC",system-ui,sans-serif;color:#1f2329;
+     -webkit-font-smoothing:antialiased}
+#root{padding:12px 12px 28px}
+.page{position:relative;background:#fff;margin:0 auto 14px;box-shadow:0 1px 4px rgba(16,24,40,.10)}
+.page canvas{display:block;width:100%;height:auto}
+#doc{background:#fff;padding:28px 30px 64px;font:15px/1.9 "Noto Serif CJK SC","Source Han Serif SC",serif;color:#1f2329}
+#doc h1{font-size:22px;line-height:1.45;margin:.4em 0 .7em}
+#doc h2{font-size:18px;line-height:1.5;margin:1.1em 0 .5em}
+#doc h3{font-size:16px;margin:1em 0 .4em}
+#doc p{margin:.62em 0;text-indent:2em}
+#doc li p{text-indent:0;margin:.3em 0}
+#doc li{line-height:1.9}
+#doc table{border-collapse:collapse;margin:.9em 0;font-size:14px}
+#doc td,#doc th{border:1px solid #d8dee8;padding:5px 10px;vertical-align:top}
+#doc img{max-width:100%;height:auto}
+#doc ul,#doc ol{padding-left:2em}
+#tbl{padding:14px}
+#tbl table{border-collapse:collapse;font:13px/1.55 "Noto Sans CJK SC",sans-serif}
+#tbl td,#tbl th{border:1px solid #d6dbe3;padding:3px 9px;white-space:nowrap}
+#tbl tr:first-child td{background:#f3f5f8;font-weight:600}
+#tabs{display:flex;gap:6px;padding:10px 14px 0;font-size:12px;color:#5a6472}
+#tabs span{padding:4px 10px;border-radius:6px;background:#e9edf3}
+#tabs span.on{background:#2f6bff;color:#fff}
+#msg{padding:22px;color:#5a6472}
+</style></head><body>
+<div id="root"><div id="msg">正在打开…</div></div>
+<script src="./mammoth.browser.min.js"></script>
+<script src="./xlsx.full.min.js"></script>
+<script>
+const Q = new URLSearchParams(location.search);
+const FILE = Q.get('f') || '';
+const MODE = Q.get('m') || 'pdf';
+const root = document.getElementById('root');
+const DPR = window.devicePixelRatio || 1;
+window.CV = { zoom: 1, pages: 0, page: 1, kind: MODE };
+
+function say(t){ document.title = 'cv|' + MODE + '|' + t; }
+function setMsg(t){ root.innerHTML = '<div id="msg"></div>'; root.querySelector('#msg').textContent = t; }
+
+/* ---------------------------------------------------------------- PDF */
+async function openPdf(){
+  const lib = await import('./pdf.min.mjs');
+  lib.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
+  const doc = await lib.getDocument({
+    url: FILE,
+    cMapUrl: './cmaps/', cMapPacked: true,
+    standardFontDataUrl: './standard_fonts/'
+  }).promise;
+  CV.pages = doc.numPages;
+  root.innerHTML = '';
+  const holder = document.createElement('div');
+  root.appendChild(holder);
+
+  const pages = [];
+  for (let i = 1; i <= doc.numPages; i++){
+    const wrap = document.createElement('div');
+    wrap.className = 'page';
+    wrap.dataset.n = i;
+    const cv = document.createElement('canvas');
+    wrap.appendChild(cv);
+    holder.appendChild(wrap);
+    pages.push({ wrap, cv, n: i, task: null, done: 0, renderZoom: 0 });
+  }
+
+  function bodyW(){ return Math.max(120, root.clientWidth - 24); }
+
+  async function render(p){
+    if (p.task) { try { p.task.cancel(); } catch(e){} p.task = null; }
+    const pg = await doc.getPage(p.n);
+    const vp1 = pg.getViewport({ scale: 1 });
+    const cssW = bodyW() * CV.zoom;
+    p.wrap.style.width = cssW + 'px';
+    const pxW = Math.round(cssW * DPR);
+    const vp = pg.getViewport({ scale: pxW / vp1.width });
+    p.cv.width = Math.round(vp.width);
+    p.cv.height = Math.round(vp.height);
+    p.wrap.style.height = Math.round(cssW * vp1.height / vp1.width) + 'px';
+    p.renderZoom = CV.zoom;
+    p.task = pg.render({ canvasContext: p.cv.getContext('2d'), viewport: vp });
+    try { await p.task.promise; } catch(e){}
+    p.task = null; p.done = 1;
+  }
+
+  const io = new IntersectionObserver(list => {
+    for (const e of list){
+      if (!e.isIntersecting) continue;
+      const p = pages[+e.target.dataset.n - 1];
+      if (!p || p.task) continue;
+      if (!p.done || Math.abs(p.renderZoom - CV.zoom) > 0.001) render(p);
+    }
+  }, { rootMargin: '300px 0px' });
+
+  pages.forEach(p => io.observe(p.wrap));
+
+  // 首屏先给个高度占位，避免整片空白
+  function relayout(){
+    pages.forEach(p => {
+      if (p.done && Math.abs(p.renderZoom - CV.zoom) < 0.001) return;
+      p.done = 0;
+      render(p);
+    });
+  }
+
+  window.CV.setZoom = z => {
+    CV.zoom = Math.max(0.4, Math.min(4, z));
+    pages.forEach(p => p.done = 0);
+    relayout();
+  };
+  window.CV.gotoPage = d => {
+    const cur = curPage();
+    const n = Math.max(1, Math.min(CV.pages, cur + d));
+    pages[n - 1].wrap.scrollIntoView({ block: 'start', behavior: 'instant' });
+    CV.page = n; say(n + '|' + CV.pages + '|' + Math.round(CV.zoom * 100));
+  };
+  function curPage(){
+    const mid = window.innerHeight / 2;
+    for (const p of pages){
+      const r = p.wrap.getBoundingClientRect();
+      if (r.top < mid && r.bottom > mid) return p.n;
+    }
+    return CV.page;
+  }
+  let raf = 0;
+  window.addEventListener('scroll', () => {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const n = curPage();
+      if (n !== CV.page){ CV.page = n; say(n + '|' + CV.pages + '|' + Math.round(CV.zoom * 100)); }
+    });
+  }, { passive: true });
+
+  window.addEventListener('wheel', e => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    CV.setZoom(CV.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12));
+    say(CV.page + '|' + CV.pages + '|' + Math.round(CV.zoom * 100));
+  }, { passive: false });
+
+  await render(pages[0]);
+  say('1|' + CV.pages + '|100');
+  window.addEventListener('resize', () => { pages.forEach(p => p.done = 0); relayout(); });
+}
+
+/* ---------------------------------------------------------------- DOCX */
+async function openDocx(){
+  const buf = await (await fetch(FILE)).arrayBuffer();
+  const r = await mammoth.convertToHtml({ arrayBuffer: buf }, {
+    styleMap: ["p[style-name='Title'] => h1:fresh", "p[style-name='Heading 1'] => h1:fresh",
+               "p[style-name='Heading 2'] => h2:fresh", "p[style-name='Heading 3'] => h3:fresh"]
+  });
+  root.innerHTML = '<div id="doc"></div>';
+  document.getElementById('doc').innerHTML = r.value;
+  window.CV.setZoom = z => { CV.zoom = Math.max(0.6, Math.min(3, z));
+    document.getElementById('doc').style.fontSize = (15 * CV.zoom) + 'px'; };
+  window.addEventListener('wheel', e => {
+    if (!e.ctrlKey) return; e.preventDefault();
+    CV.setZoom(CV.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12));
+    say('doc|0|' + Math.round(CV.zoom * 100));
+  }, { passive: false });
+  document.getElementById('doc').style.fontSize = '15px';
+  say('doc|0|100');
+}
+
+/* ---------------------------------------------------------------- XLS (SheetJS 兜底) */
+async function openSheet(){
+  const buf = await (await fetch(FILE)).arrayBuffer();
+  const wb = XLSX.read(buf, { type: 'array', cellStyles: false });
+  root.innerHTML = '';
+  const tabs = document.createElement('div'); tabs.id = 'tabs';
+  const body = document.createElement('div'); body.id = 'tbl';
+  root.appendChild(tabs); root.appendChild(body);
+  function show(i){
+    [...tabs.children].forEach((s, k) => s.classList.toggle('on', k === i));
+    body.innerHTML = XLSX.utils.sheet_to_html(wb.Sheets[wb.SheetNames[i]], { editable: false });
+  }
+  wb.SheetNames.forEach((n, i) => {
+    const s = document.createElement('span'); s.textContent = n;
+    s.onclick = () => show(i);
+    tabs.appendChild(s);
+  });
+  show(0);
+  window.CV.setZoom = z => { CV.zoom = Math.max(0.6, Math.min(3, z));
+    document.getElementById('tbl').style.zoom = CV.zoom; };
+  window.addEventListener('wheel', e => {
+    if (!e.ctrlKey) return; e.preventDefault();
+    CV.setZoom(CV.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12));
+    say('sheet|' + wb.SheetNames.length + '|' + Math.round(CV.zoom * 100));
+  }, { passive: false });
+  say('sheet|' + wb.SheetNames.length + '|100');
+}
+
+(async function(){
+  try{
+    if (MODE === 'pdf') await openPdf();
+    else if (MODE === 'docx') await openDocx();
+    else if (MODE === 'sheet') await openSheet();
+    else setMsg('未知模式：' + MODE);
+  }catch(e){
+    setMsg('打不开：' + (e && e.message || e));
+    say('ERR|0|0');
+  }
+})();
+</script></body></html>

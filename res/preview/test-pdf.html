@@ -1,0 +1,22 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+body{margin:0;background:#eef0f4}
+canvas{display:block;margin:10px auto;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.15)}
+</style></head><body><canvas id="c"></canvas>
+<script type="module">
+const log = t => { document.title = 'pdf:' + t; };
+try {
+  const lib = await import('./pdf.min.mjs');
+  lib.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
+  const doc = await lib.getDocument('./sample.pdf').promise;
+  log('ok ' + doc.numPages + 'p');
+  const page = await doc.getPage(1);
+  const vp0 = page.getViewport({scale:1});
+  const dpr = window.devicePixelRatio || 1;
+  const vp = page.getViewport({scale: (420/vp0.width)*3});
+  const c = document.getElementById('c');
+  c.width = vp.width; c.height = vp.height;
+  c.style.width = '420px';
+  await page.render({canvasContext: c.getContext('2d'), viewport: vp}).promise;
+  log('rendered ' + Math.round(vp.width) + 'x' + Math.round(vp.height));
+} catch(e) { log('ERR ' + (e && e.message || e)); }
+</script></body></html>
