@@ -1,10 +1,12 @@
 # Baozi
 
-**给 ACP Agent 用的一个桌面窗口：一个窗口一个会话，Agent 干活的时候输入框从不锁死。**
+**给豆包 CLI 用的一个桌面窗口：一个窗口一个会话，Agent 干活的时候输入框从不锁死。**
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
 Baozi 是一个 Qt6 / QWebEngine 客户端，通过 stdio 说 ACP（Agent Client Protocol）。做它的原因是：用终端跟 Agent 待一小时是件难受的事——看不到 diff，看不清哪个工具在跑，权限提示只是滚过去的一个 `y/N`。
+
+它自己不含模型，也不含 agent。子进程固定按 `doubao acp serve -C <工作空间>` 启动，所以你驱动的是豆包 CLI，而不是任意一个 ACP 实现。没装 CLI 时首屏是一张带安装命令和自检的引导卡，不是空白窗口。
 
 ```
 Baozi（C++/Qt6）──stdio ACP──▶ agent（doubao acp serve）
@@ -42,7 +44,8 @@ Agent 子进程提不了权，这不是要绕开的 bug，而是设计本身。�
 - Linux + X11（在 Deepin 23 / Debian 13 上开发）。
 - Qt 6 运行时：Core、Gui、Widgets、Network、WebEngineWidgets、WebEngineCore、WebChannel；外加 `libx11-6`、`libxss1`。
 - 编译：C++17 编译器 + Qt 的 `moc`。WebEngine 头文件已随仓库放在 `.qt-headers/`，不需要 `-dev` 包。
-- `PATH` 上有一个会 ACP 的 Agent，默认 `doubao`，以 `doubao acp serve -C <cwd>` 启动。
+- `PATH` 上有豆包 CLI，以 `doubao acp serve -C <cwd>` 启动（安装：`npm i -g '@bytedance/doubao-cli'`），真实使用还需登录豆包账号。
+- `BAOZI_DOUBAO=/path/to/binary` 可以换掉子进程，但那个可执行文件必须接受同样的 `acp serve -C` 命令行。
 
 ## 构建与运行
 
@@ -50,8 +53,8 @@ Agent 子进程提不了权，这不是要绕开的 bug，而是设计本身。�
 ./baozi_build.sh                     # → ./baozi
 cd proxy-rs && cargo build --release   # → target/release/acp-ask-proxy
 
-./package_deb.sh                       # → baozi_0.9.16_amd64.deb
-sudo dpkg -i baozi_0.9.16_amd64.deb
+./package_deb.sh                       # → baozi_0.9.17_amd64.deb
+sudo dpkg -i baozi_0.9.17_amd64.deb
 ```
 
 直接在源码树里跑：

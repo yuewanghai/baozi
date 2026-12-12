@@ -2,13 +2,25 @@
 <component type="desktop-application">
   <id>io.github.yuewanghai.baozi</id>
   <name>Baozi</name>
-  <summary>A desktop window for an ACP agent</summary>
-  <summary xml:lang="zh-CN">给 ACP Agent 用的桌面会话窗</summary>
+  <summary>A desktop session window for the Doubao CLI agent</summary>
+  <summary xml:lang="zh-CN">豆包 CLI 的桌面会话窗</summary>
 
   <metadata_license>MIT</metadata_license>
   <project_license>MIT</project_license>
 
   <description>
+    <p>
+      Baozi ships no model and no agent: it launches the local Doubao CLI as
+      `doubao acp serve` and renders the ACP stream as a window. Without the CLI
+      it shows a setup card with the install commands instead of an empty window;
+      `baozi --demo` runs a bundled scripted agent, so the whole interface can be
+      evaluated without the CLI and without an account.
+    </p>
+    <p xml:lang="zh-CN">
+      Baozi 自己不含模型，也不含 agent：它把本机的豆包 CLI 以 `doubao acp serve` 拉起，
+      再把 ACP 流传成窗口。没装 CLI 时首屏是带安装命令的引导卡，不是空白窗口；
+      `baozi --demo` 用随包的脚本化 agent，不装 CLI、不登录也能把整套界面看一遍。
+    </p>
     <p>
       Baozi is a Qt 6 desktop client for an agent that speaks ACP (Agent Client
       Protocol). One window is one session; the input box stays usable while the
@@ -64,6 +76,12 @@
   </screenshots>
 
   <releases>
+    <release version="0.9.17" date="2026-12-12">
+      <description>
+        <p>Store copy states the Doubao CLI dependency; bump for the repack.</p>
+        <p xml:lang="zh-CN">商店文案写明对豆包 CLI 的依赖；随重打包升版。</p>
+      </description>
+    </release>
     <release version="0.9.16" date="2026-12-12">
       <description>
         <p>Renamed to Baozi; own config directory; bundled --demo mode.</p>

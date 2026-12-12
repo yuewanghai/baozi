@@ -1,10 +1,12 @@
 # Baozi
 
-**A desktop window for an ACP agent — one window, one session, and the input box never locks while the agent is working.**
+**A desktop window for the Doubao CLI agent — one window, one session, and the input box never locks while the agent is working.**
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
 Baozi is a Qt6/QWebEngine client that speaks the ACP (Agent Client Protocol) to an agent process over stdio. It exists because a terminal is a bad place to live with an agent for an hour: you cannot read a diff, you cannot see which tool is running, and a permission prompt is a `y/N` character that scrolls away.
+
+It ships no model and no agent. The child process is launched as `doubao acp serve -C <cwd>`, so what you are driving is the Doubao CLI — not an arbitrary ACP implementation. Without the CLI installed, the first screen is a setup card with the install commands and a self-check, not an empty window.
 
 ```
 Baozi (C++/Qt6) ──stdio ACP──▶ agent (doubao acp serve)
@@ -42,7 +44,8 @@ Two consequences worth stating plainly: `allow` in a permission card can never g
 - Linux with X11 (developed on Deepin 23 / Debian 13).
 - Qt 6 runtime: Core, Gui, Widgets, Network, WebEngineWidgets, WebEngineCore, WebChannel; plus `libx11-6`, `libxss1`.
 - To build: a C++17 compiler and Qt's `moc`. WebEngine headers are vendored under `.qt-headers/`, so `-dev` packages are not required.
-- An ACP-speaking agent on `PATH` — by default `doubao`, invoked as `doubao acp serve -C <cwd>`.
+- The Doubao CLI on `PATH`, invoked as `doubao acp serve -C <cwd>` (install: `npm i -g '@bytedance/doubao-cli'`), plus a logged-in Doubao account for real use.
+- `BAOZI_DOUBAO=/path/to/binary` overrides the child, but that binary must accept the same `acp serve -C` command line.
 
 ## Build and run
 
@@ -50,8 +53,8 @@ Two consequences worth stating plainly: `allow` in a permission card can never g
 ./baozi_build.sh                     # → ./baozi
 cd proxy-rs && cargo build --release   # → target/release/acp-ask-proxy
 
-./package_deb.sh                       # → baozi_0.9.16_amd64.deb
-sudo dpkg -i baozi_0.9.16_amd64.deb
+./package_deb.sh                       # → baozi_0.9.17_amd64.deb
+sudo dpkg -i baozi_0.9.17_amd64.deb
 ```
 
 Run from the tree:

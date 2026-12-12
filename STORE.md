@@ -8,7 +8,7 @@ deepin 社区投递系统（appdelivery.deepin.org.cn）需要的字段都在这
 |---|---|
 | 应用名称 | Baozi |
 | 包名 | baozi |
-| 版本 | 0.9.16 |
+| 版本 | 0.9.17 |
 | 适配系统 | deepin 23 / x86_64 |
 | 分类 | 开发工具 → 开发辅助（次选：实用工具） |
 | 官网 / 源码 | https://github.com/yuewanghai/baozi |
@@ -17,11 +17,13 @@ deepin 社区投递系统（appdelivery.deepin.org.cn）需要的字段都在这
 
 ## 一句话介绍（≤100 字）
 
-给 ACP Agent 用的桌面会话窗：一个窗口一个会话，工具调用有状态和时间，权限四档、高危按住确认，提权交给宿主。
+豆包 CLI 的桌面会话窗：一个窗口一个会话，工具调用有状态和耗时，权限四档、高危按住确认，提权交给宿主。
 
 ## 应用详情（≤1000 字）
 
-Baozi 是一个说 ACP（Agent Client Protocol）的桌面客户端，把原本只在终端里进行的 Agent 会话搬到一个独立窗口里。
+Baozi 是豆包 CLI 的桌面会话窗，把原本只在终端里进行的 Agent 会话搬到一个独立窗口里。它自己不含模型，也不含 agent：子进程固定按 `doubao acp serve -C <工作空间>` 启动，所以它不是通用 ACP 客户端，驱动的是豆包 CLI。
+
+因此有两个前提：本机要有 `doubao`（`npm i -g '@bytedance/doubao-cli'`），真实使用还要登录豆包账号。没装 CLI 时首屏不会空白，而是一张带安装命令和自检结果的引导卡。只想看界面的话，`baozi --demo` 会拉起一个随包的脚本化 agent，走同一套 ACP 协议，不需要 CLI、不需要账号、不联网。
 
 一个窗口就是一个会话。会话状态、模型和思考强度都挂在这个窗口上；换工作空间等于重开会话，因为 ACP 里工作空间本身就是会话的一部分。
 
@@ -35,12 +37,14 @@ Agent 干活的时候输入框不会锁死。Enter 把消息排进队列，本�
 
 预览窗支持 Markdown、HTML、图片、纯文本、PDF（pdf.js 渲染）、docx 与 xlsx，看文件不用切换应用。
 
-需要本机已安装并登录 doubao CLI。想先看界面的话，运行 `baozi --demo` 会拉起一个内置的演示 agent，走的是同一套 ACP 协议，能完整看到时间线、权限卡和中断，不消耗账号额度。
+演示模式（`--demo`）看到的是完整链路：时间线、工具步骤、权限卡、按住确认、中断，全部来自真实 ACP 流，只是模型是脚本化的，不消耗账号额度。
 
 ## 英文简介
 
-Baozi is a Qt 6 desktop client for an agent that speaks ACP. One window is one
-session; the input box stays usable during a turn; every tool call is a step with
+Baozi is a Qt 6 desktop front end for the Doubao CLI. It ships no model and no
+agent: the child is launched as `doubao acp serve`, so the CLI and a logged-in
+account are the two preconditions, and `--demo` runs a bundled scripted agent for
+evaluation. One window is one session; the input box stays usable during a turn; every tool call is a step with
 state and duration; permission requests come as four-way cards and L3 operations
 need a press-and-hold. Privilege escalation is performed by the host, never by the
 agent, which runs with NoNewPrivs. Run `baozi --demo` to try it without an account.
@@ -60,7 +64,7 @@ agent, which runs with NoNewPrivs. Run `baozi --demo` to try it without an accou
 
 ## 审核提示（给审核同学）
 
-1. 应用需要 `doubao` CLI 才能连真实服务。审核期间可以用 `baozi --demo` 直接看完整功能，无需登录。
+1. 这是豆包 CLI 的界面，不含模型、不含 agent：连真实服务需要 `npm i -g '@bytedance/doubao-cli'` 并登录豆包账号。没有 CLI 时首屏是带安装命令的引导卡（预期行为，不是崩溃）。审核期间请直接用 `baozi --demo`：完整时间线、权限卡、中断都能看到，无需 CLI、无需登录、不联网。
 2. 包内只有 `baozi`、`acp-ask-proxy`、`qwebchannel.js`、桌面项、图标与 `demo_agent.py`；`postinst` 只刷新图标缓存，不写 systemd 单元、不改系统配置。
 3. 应用会调用 `pkexec` 执行用户批准的提权命令，这是设计的一部分：Agent 侧被内核禁止提权，只能由宿主代为执行，且每次都需用户点击并在 polkit 对话框授权。
 4. `--autoallow` 是给自动化测试用的开关，默认关闭，不带该参数时所有权限请求都会弹卡。
