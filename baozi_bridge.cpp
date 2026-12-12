@@ -1,10 +1,10 @@
-#include "chatwin_bridge.h"
-#include "chatwin_acp.h"
-#include "chatwin_registry.h"
-#include "chatwin_permit.h"
+#include "baozi_bridge.h"
+#include "baozi_acp.h"
+#include "baozi_registry.h"
+#include "baozi_permit.h"
 #include "config.h"
-#include "chatwin_preview.h"
-#include "chatwin_agent.h"
+#include "baozi_preview.h"
+#include "baozi_agent.h"
 
 #include <QDateTime>
 #include <QTime>
@@ -101,11 +101,11 @@ static QString riskLevel(const QString &cmd, const QString &title = QString()) {
 
 ChatBridge::ChatBridge(AcpClient *acp, SessionRegistry *reg, QObject *parent)
     : QObject(parent), m_acp(acp), m_reg(reg) {
-    m_modelLast = cfgGet(QStringLiteral("chatwin_model_last")).toString();
+    m_modelLast = cfgGet(QStringLiteral("baozi_model_last")).toString();
     // 上限可被环境变量或界面配置覆盖，方便内存紧的机器降到 2
     bool ok = false;
     int want = qEnvironmentVariableIntValue("CHATWIN_POOL", &ok);
-    if (!ok) want = cfgGet(QStringLiteral("chatwin_pool_max")).toInt();
+    if (!ok) want = cfgGet(QStringLiteral("baozi_pool_max")).toInt();
     if (want >= 2 && want <= 12) m_poolMax = want;
     // 打断是个请求，不是命令：agent 卡在工具里时可能几分钟不回 cancelled。
     // 没有兜底的话页面会一直停在“打断中”，输入框看着能用、发什么都排队。
@@ -526,7 +526,7 @@ void TranscriptLoader::run() {
 QString ChatBridge::transcriptPathFor(const QString &sid) const {
     if (sid.isEmpty()) return QString();
     return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
-           + "/../chatwin/sessions/" + sid + ".jsonl";
+           + "/../baozi/sessions/" + sid + ".jsonl";
 }
 
 // 后台会话的事件只落转录：切回来时这屏能看到它刚才干了什么。
@@ -626,7 +626,7 @@ QString ChatBridge::pickFiles() {
 
 static QString l3LogPath() {
     return QStandardPaths::writableLocation(QStandardPaths::ConfigLocation)
-           + QStringLiteral("/chatwin/l3-receipts.jsonl");
+           + QStringLiteral("/baozi/l3-receipts.jsonl");
 }
 
 QString ChatBridge::l3Receipts() const {
@@ -1140,13 +1140,13 @@ void ChatBridge::newSessionAt(const QString &cwd) {
 
 void ChatBridge::setDefaultCwd(const QString &cwd) {
     if (cwd.isEmpty() || !QDir(cwd).exists()) return;
-    cfgSet(QStringLiteral("chatwin_cwd"), cwd);
+    cfgSet(QStringLiteral("baozi_cwd"), cwd);
     note(QStringLiteral("默认工作空间已设为 %1").arg(cwd));
     pushDir();
 }
 
 QString ChatBridge::defaultCwd() const {
-    const QString d = cfgGet(QStringLiteral("chatwin_cwd")).toString();
+    const QString d = cfgGet(QStringLiteral("baozi_cwd")).toString();
     if (!d.isEmpty() && QDir(d).exists()) return d;
     return m_cwd;
 }
@@ -1162,7 +1162,7 @@ QString ChatBridge::pickDir(const QString &start) {
 
 void ChatBridge::rememberDir(const QString &path) {
     if (path.isEmpty()) return;
-    QJsonArray a = cfgGet(QStringLiteral("chatwin_cwd_history")).toArray();
+    QJsonArray a = cfgGet(QStringLiteral("baozi_cwd_history")).toArray();
     QJsonArray out;
     out.append(QJsonObject{{"path", path}, {"ts", QDateTime::currentDateTime().toString(Qt::ISODate)}});
     for (const QJsonValue &v : a) {
@@ -1171,12 +1171,12 @@ void ChatBridge::rememberDir(const QString &path) {
         out.append(v);
         if (out.size() >= 8) break;
     }
-    cfgSet(QStringLiteral("chatwin_cwd_history"), out);
+    cfgSet(QStringLiteral("baozi_cwd_history"), out);
 }
 
 void ChatBridge::pushDir() {
     const QString home = QStandardPaths::writableLocation(QStandardPaths::HomeLocation);
-    QJsonArray recent = cfgGet(QStringLiteral("chatwin_cwd_history")).toArray();
+    QJsonArray recent = cfgGet(QStringLiteral("baozi_cwd_history")).toArray();
     QJsonArray places;
     const auto addPlace = [&places](const QString &p, const QString &n) {
         if (!p.isEmpty() && QDir(p).exists())
@@ -1192,7 +1192,7 @@ void ChatBridge::pushDir() {
                      {"cwd", m_cwd},
                      {"base", QDir(m_cwd).dirName().isEmpty() ? m_cwd : QDir(m_cwd).dirName()},
                      {"default", defaultCwd()},
-                     {"cfg", cfgGet(QStringLiteral("chatwin_cwd")).toString()},
+                     {"cfg", cfgGet(QStringLiteral("baozi_cwd")).toString()},
                      {"recent", recent},
                      {"places", places},
                      {"editable", !m_hasMsgs && m_queue.isEmpty()}});
@@ -1258,9 +1258,9 @@ bool ChatBridge::panelSideOpen() {
     return m_panelIsOpen ? m_panelIsOpen() : false;
 }
 
-// ---------- 真提权：由 ChatWin 自己在宿主机执行单条命令 ----------
+// ---------- 真提权：由 Baozi 自己在宿主机执行单条命令 ----------
 // 为什么非得在这儿做：ACP 子进程带 NoNewPrivs=1，sudo/pkexec 的 setuid 位会被内核
-// 直接忽略，agent 那边无论怎么批准都跑不成。ChatWin 是桌面进程、不在这个沙箱里，
+// 直接忽略，agent 那边无论怎么批准都跑不成。Baozi 是桌面进程、不在这个沙箱里，
 // 它能弹 polkit 授权框，也就能真的以 root 跑一条命令。
 // 边界就三条：只跑用户点的那一条、跑完不记忆、结果只给用户看（agent 拿不到）。
 static QString stripElevPrefix(const QString &cmd) {
@@ -1370,7 +1370,7 @@ void ChatBridge::openPreview(const QString &path) {
 }
 
 QString ChatBridge::uiPref(const QString &key) {
-    if (!key.startsWith(QStringLiteral("chatwin_"))) return QString();
+    if (!key.startsWith(QStringLiteral("baozi_"))) return QString();
     const QJsonValue v = cfgGet(key);
     if (v.isString()) return v.toString();
     if (v.isBool()) return v.toBool() ? QStringLiteral("1") : QString();
@@ -1379,8 +1379,8 @@ QString ChatBridge::uiPref(const QString &key) {
 }
 
 void ChatBridge::setUiPref(const QString &key, const QString &value) {
-    // 白名单前缀：页面能写的只有 chatwin_* 这一片，模型、主题这些配置仍走 setConfig
-    if (!key.startsWith(QStringLiteral("chatwin_"))) return;
+    // 白名单前缀：页面能写的只有 baozi_* 这一片，模型、主题这些配置仍走 setConfig
+    if (!key.startsWith(QStringLiteral("baozi_"))) return;
     cfgSet(key, value);
 }
 
@@ -1388,7 +1388,7 @@ void ChatBridge::setConfig(const QString &configId, const QString &value) {
     // 记“上次主动选的模型”，用于新会话回落到 Auto 时给一条回去的线索。
     if (configId == "model" && !value.isEmpty()) {
         m_modelLast = value;
-        cfgSet(QStringLiteral("chatwin_model_last"), value);
+        cfgSet(QStringLiteral("baozi_model_last"), value);
     }
     m_acp->setConfig(configId, value);
 }
@@ -1498,7 +1498,7 @@ void ChatBridge::permAnswer(const QString &rid, const QString &decision) {
         }
     }
 
-    // 「以后都这样」只写 ChatWin 自己的库。Ask 不在线时做的决定，
+    // 「以后都这样」只写 Baozi 自己的库。Ask 不在线时做的决定，
     // 不该在 Ask 恢复后静默变成它的全局策略。
     if (want == QLatin1String("allow_always") || want == QLatin1String("reject_always")) {
         const QString k = p.value(QStringLiteral("_permKey")).toString();

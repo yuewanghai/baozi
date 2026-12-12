@@ -1,8 +1,8 @@
-// chatwin_registry.h —— ACP 会话与服务端会话的登记簿
+// baozi_registry.h —— ACP 会话与服务端会话的登记簿
 //
 // 两套 ID 不相通：ACP 给 uuid（进程内句柄，重启后靠 session/load 接回），
 // CLI 给数字串（服务端会话的真实标识，--list/--export/delete/rename 都吃这个）。
-// 这里负责把两者绑在一起，并落盘到 ~/.local/share/chatwin/registry.json。
+// 这里负责把两者绑在一起，并落盘到 ~/.local/share/baozi/registry.json。
 #pragma once
 
 #include <QJsonObject>

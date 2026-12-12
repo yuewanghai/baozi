@@ -1,4 +1,4 @@
-// chatwin_bridge.h —— 页面与 C++ 之间的 QWebChannel 桥
+// baozi_bridge.h —— 页面与 C++ 之间的 QWebChannel 桥
 //
 // 页面只调一组方法；所有回推都走一个 ev(json) 信号，页面按 t 字段分派。
 // 会话管理（列表 / 接回 / 删除 / 模式）在这一层汇合：ACP 管运行时，CLI 管服务端记录。
@@ -51,7 +51,7 @@ public:
     Q_INVOKABLE void dropQueued(int index);     // 撤掉队列里的一条
     Q_INVOKABLE void permAnswer(const QString &rid, const QString &decision);
     // 真提权：ACP 子进程在 NoNewPrivs 沙箱里永远提不了权，所以这一类命令只能由
-    // ChatWin 自己在宿主机上跑。单条、用户点击才触发、不记忆、不批量。
+    // Baozi 自己在宿主机上跑。单条、用户点击才触发、不记忆、不批量。
     Q_INVOKABLE void elevateRun(const QString &rid, const QString &cmd);
 
     // 会话管理
@@ -78,7 +78,7 @@ public:
     Q_INVOKABLE bool panelSideOpen();
     Q_INVOKABLE void setMode(const QString &mode);
     Q_INVOKABLE void setConfig(const QString &configId, const QString &value);
-    // 界面自己的偏好（侧栏折叠、上次缩放等）：只认 chatwin_ 前缀，别让页面改到别的键
+    // 界面自己的偏好（侧栏折叠、上次缩放等）：只认 baozi_ 前缀，别让页面改到别的键
     Q_INVOKABLE QString uiPref(const QString &key);
     Q_INVOKABLE void setUiPref(const QString &key, const QString &value);
 

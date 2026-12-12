@@ -1,4 +1,4 @@
-// chatwin_permit.h —— ChatWin 自己的权限记忆
+// baozi_permit.h —— Baozi 自己的权限记忆
 //
 // 与 ask-gateway 的 policy.json 严格分开：Ask 不在线时用户做的「以后都这样」，
 // 不该在 Ask 恢复后静默变成全局规则。两份文件、两套语义、互不读写。
@@ -18,7 +18,7 @@ namespace cwperm {
 
 static inline QString path() {
     return QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) +
-           QStringLiteral("/chatwin/permissions.json");
+           QStringLiteral("/baozi/permissions.json");
 }
 
 // 读盘出问题时留一句话给界面。空串表示正常。

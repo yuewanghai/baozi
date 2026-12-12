@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# 假 ACP agent：专门用来把 ChatWin 的崩溃/取消路径造出来。
+# 假 ACP agent：专门用来把 Baozi 的崩溃/取消路径造出来。
 # 模式由 FAKE_MODE 控制：
 #   crash —— 第一轮运行到一半直接 os._exit(9)（只崩一次，接回后正常收尾）
 #   perm  —— 发一个 L3 级权限请求，然后不理 cancel，用来验看门狗
@@ -111,7 +111,7 @@ def main():
 
 
 if __name__ == "__main__":
-    # chatwin 会先用同一个路径跑 --version / --list / rename / delete 做探活。
+    # baozi 会先用同一个路径跑 --version / --list / rename / delete 做探活。
     # 这些不是 ACP，必须立刻按 CLI 行为回话并退出；否则主线程会卡在
     # waitForFinished 上，窗口连第一帧都画不出来（实测就是一整片白）。
     argv = sys.argv[1:]

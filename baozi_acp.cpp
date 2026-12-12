@@ -1,4 +1,4 @@
-#include "chatwin_acp.h"
+#include "baozi_acp.h"
 
 #include <QDir>
 #include <QFile>
@@ -9,7 +9,7 @@
 #include <QStandardPaths>
 #include <QTimer>
 
-#include "chatwin_agent.h"
+#include "baozi_agent.h"
 
 #include <unistd.h>
 #include <QElapsedTimer>
@@ -77,7 +77,7 @@ void AcpClient::start(const QString &cwd, const QString &resumeSid) {
     m_proc.setWorkingDirectory(cwd);
     // 决策通道在会话启动时定下来，整场不变。
     // Ask 在线才走代理（它的排队、时效、台账才有意义）；Ask 不在就走直连，
-    // 由 ChatWin 自己的权限卡应答——这是协议义务，不能悬空。
+    // 由 Baozi 自己的权限卡应答——这是协议义务，不能悬空。
     // 运行期不热切换：那要把"我超时了"跨进程回传再塞回 JSON-RPC 流，
     // 竞态点多，收益只是省一次重开。
     QString agent = qEnvironmentVariable("CHATWIN_DOUBAO");
@@ -121,7 +121,7 @@ void AcpClient::start(const QString &cwd, const QString &resumeSid) {
     QJsonObject init{
         {"protocolVersion", 1},
         {"clientCapabilities", QJsonObject{}},
-        {"clientInfo", QJsonObject{{"name", "chatwin"}, {"version", "0.1"}}},
+        {"clientInfo", QJsonObject{{"name", "baozi"}, {"version", "0.1"}}},
     };
     tmMark("waitForStarted 返回");
     const qint64 id = m_next++;

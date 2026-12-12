@@ -1,5 +1,5 @@
-// chatwin_preview.cpp —— 产物预览实现（面板 / 独立窗共用）
-#include "chatwin_preview.h"
+// baozi_preview.cpp —— 产物预览实现（面板 / 独立窗共用）
+#include "baozi_preview.h"
 #include "config.h"
 #include "md_style.h"
 
@@ -248,7 +248,7 @@ void Preview::floatIn() {
     show();
     m_floating = false;
     if (onFloating) onFloating(false);
-    setWindowTitle(QStringLiteral("chatwin"));
+    setWindowTitle(QStringLiteral("baozi"));
     if (m_float) {
         m_float->setText(QString::fromUtf8("\u21B1"));
         m_float->setToolTip(QStringLiteral("弹出为独立窗口"));
@@ -266,7 +266,7 @@ void Preview::closeEvent(QCloseEvent *e) {
 }
 
 void Preview::paintEvent(QPaintEvent *) {
-    // 分界交给窗口里的竖向沟槽（见 chatwin.cpp 的 gtr），这里只铺白底：
+    // 分界交给窗口里的竖向沟槽（见 baozi.cpp 的 gtr），这里只铺白底：
     // 面板自己再画一条线，会和沟槽的边框叠成两条，看着像缝了两针
     QPainter p(this);
     p.fillRect(rect(), QColor("#ffffff"));
@@ -1073,13 +1073,13 @@ void Preview::resetZoom() {
 // 按类型记：PDF 记住上次比例、图片记住上次比例。文字类（md）不记——
 // 那是网页，比例记忆反而会让"打开就是 170%"这种莫名其妙的状态出现。
 static QString zoomKeyFor(const QString &kind) {
-    if (kind == "image") return QStringLiteral("chatwin_zoom_img");
-    if (kind == "pdf" || kind == "office") return QStringLiteral("chatwin_zoom_pdf");
+    if (kind == "image") return QStringLiteral("baozi_zoom_img");
+    if (kind == "pdf" || kind == "office") return QStringLiteral("baozi_zoom_pdf");
     return QString();
 }
 
 void Preview::zoomPrefLoad() {
-    // 阅读视图是网页比例，和 PDF 那个 chatwin_zoom_pdf 不是一回事，不读也不写
+    // 阅读视图是网页比例，和 PDF 那个 baozi_zoom_pdf 不是一回事，不读也不写
     if (m_kind == "office" && m_officeAs == "read") return;
     const QString k = zoomKeyFor(m_kind);
     if (k.isEmpty()) return;

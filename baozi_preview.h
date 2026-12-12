@@ -1,4 +1,4 @@
-// chatwin_preview.h —— AI 产物的只读预览（面板形态 / 独立窗共用一套渲染）
+// baozi_preview.h —— AI 产物的只读预览（面板形态 / 独立窗共用一套渲染）
 //
 // Markdown / HTML / PDF / 图片 / 纯文本直接渲染；Office 三件套先用系统里的
 // LibreOffice 转成 PDF（按 路径+mtime+大小 缓存），再交给 Qt6Pdf 渲染。

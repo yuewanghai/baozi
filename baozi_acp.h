@@ -1,4 +1,4 @@
-// chatwin_acp.h —— 内嵌 ACP 客户端（stdio JSON-RPC 行协议）
+// baozi_acp.h —— 内嵌 ACP 客户端（stdio JSON-RPC 行协议）
 //
 // 只做 P1 需要的事：initialize / session/new / session/prompt / session/cancel
 // 以及把 session/update 与 session/request_permission 转成 Qt 信号。

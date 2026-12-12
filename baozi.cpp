@@ -1,4 +1,4 @@
-// chatwin —— ACP 会话窗（P1）
+// baozi —— ACP 会话窗（P1）
 //
 // 一个窗口 = 一个 ACP session。输入框在任务执行期间始终可用：
 //   Enter / 发送     默认排队，本轮 end_turn 后自动发出
@@ -7,7 +7,7 @@
 // 工具调用先到 C++，只读的自动放行，其余渲染成权限卡等用户点。
 //
 // 用法：
-//   chatwin [--cwd DIR] [--title 名称] [--shot out.png] [--shot-delay ms]
+//   baozi [--cwd DIR] [--title 名称] [--shot out.png] [--shot-delay ms]
 #include <QApplication>
 #include <QByteArray>
 #include <QIcon>
@@ -18,8 +18,8 @@
 #include <unistd.h>
 
 // 应用图标：编译期内嵌 128px PNG，不依赖安装路径下有没有图标文件
-#include "chatwin_agent.h"
-#include "chatwin_icon.h"
+#include "baozi_agent.h"
+#include "baozi_icon.h"
 static QIcon appIcon() {
     const QByteArray raw = QByteArray::fromBase64(QByteArray(CW_ICON_B64));
     QPixmap pm;
@@ -65,12 +65,12 @@ static QIcon appIcon() {
 #include <QMenu>
 #include <QAction>
 
-#include "chatwin_acp.h"
-#include "chatwin_bridge.h"
+#include "baozi_acp.h"
+#include "baozi_bridge.h"
 #include "md_style.h"
-#include "chatwin_registry.h"
+#include "baozi_registry.h"
 #include "config.h"
-#include "chatwin_preview.h"
+#include "baozi_preview.h"
 
 // ---------- 主题 ----------
 static QString themeVars(const QString &t) {
@@ -218,8 +218,8 @@ static QString cliRun(const QString &bin, const QStringList &args, int ms, int *
 }
 
 // 对外显示的品牌名。取"包子"——和豆包同族的面食，一眼能联想到它服务的对象，
-// 又完全不落在对方商标上。内部标识（包名、~/.config/chatwin、会话目录、
-// 可执行文件名）全部保留 chatwin：改显示名不该顺带把配置和历史会话弄丢。
+// 又完全不落在对方商标上。内部标识（包名、~/.config/baozi、会话目录、
+// 可执行文件名）全部保留 baozi：改显示名不该顺带把配置和历史会话弄丢。
 #define BRAND_NAME "Baozi"
 
 // agent 可执行文件：显式指定优先，其次 PATH，最后常见安装位置。
@@ -281,7 +281,7 @@ static AcpProbe probeAcp(const QString &bin, int timeoutMs) {
         {"jsonrpc", "2.0"}, {"id", 1}, {"method", "initialize"},
         {"params", QJsonObject{{"protocolVersion", 1},
                                {"clientCapabilities", QJsonObject{}},
-                               {"clientInfo", QJsonObject{{"name", "chatwin-probe"}, {"version", "1"}}}}}};
+                               {"clientInfo", QJsonObject{{"name", "baozi-probe"}, {"version", "1"}}}}}};
     p.write(QJsonDocument(init).toJson(QJsonDocument::Compact) + "\n");
     p.waitForBytesWritten(1000);
 
@@ -645,7 +645,7 @@ textarea{width:100%;height:46px;resize:none;border:0;outline:0;background:transp
  <div id="list"></div>
 </aside>
 <div id="main">
- <div class="top"><span class="dot" id="dot"></span><h1 id="ttl">__TITLE__</h1><span class="chip" id="badge">连接中</span><span class="chip" id="permBadge" style="display:none" title="本次会话的决策通道"></span><span class="chip" id="autoBadge" style="display:none;background:#FDECEC;color:#C0392B;border-color:#F3C6C6" title="启动参数带 --autoallow：所有权限请求自动允许，不再弹卡">全自动放行</span><span class="chip" id="ledgerChip" style="display:none" title="查看/撤销 ChatWin 自己记下的「以后都」规则">权限 0</span><span class="spacer"></span><span class="chip ws" id="wsChip" style="display:none"></span><button class="pbtn" id="pbtn" title="打开预览面板">▤</button><span class="tiny" id="meta">__CWD__</span></div>
+ <div class="top"><span class="dot" id="dot"></span><h1 id="ttl">__TITLE__</h1><span class="chip" id="badge">连接中</span><span class="chip" id="permBadge" style="display:none" title="本次会话的决策通道"></span><span class="chip" id="autoBadge" style="display:none;background:#FDECEC;color:#C0392B;border-color:#F3C6C6" title="启动参数带 --autoallow：所有权限请求自动允许，不再弹卡">全自动放行</span><span class="chip" id="ledgerChip" style="display:none" title="查看/撤销 Baozi 自己记下的「以后都」规则">权限 0</span><span class="spacer"></span><span class="chip ws" id="wsChip" style="display:none"></span><button class="pbtn" id="pbtn" title="打开预览面板">▤</button><span class="tiny" id="meta">__CWD__</span></div>
  <div id="cli"></div>
  <div class="isubar" id="isuBar"><span class="isutx" id="isuTx"></span><button class="isux" id="isuX" title="知道了">✕</button></div>
  <main id="tl"></main>
@@ -672,7 +672,7 @@ textarea{width:100%;height:46px;resize:none;border:0;outline:0;background:transp
  </footer>
  <div class="mask" id="permMask">
   <div class="pcard">
-   <div class="ph">权限台账<span class="tiny">ChatWin 本地记录 · Ask 不在线时才生效</span></div>
+   <div class="ph">权限台账<span class="tiny">Baozi 本地记录 · Ask 不在线时才生效</span></div>
    <div class="pb" id="permBody"></div>
    <div class="pf">这些是你点过「以后都允许 / 以后都拒绝」的操作。撤销后，下一次同类操作会重新问你。</div>
    <div class="ph2">最近 L3 放行<span class="tiny">按住确认过的高危操作 · 只读</span></div>
@@ -1659,13 +1659,13 @@ function onEvt(e){
       }
       const box=el('div','elevout'+(e.ok?'':' bad'));
       box.appendChild(el('div','elevhd', (e.ok?'已在本机执行 · 退出码 0':'执行失败 · 退出码 '+e.code)
-        + '（ChatWin 代跑，agent 看不到这次结果）'));
+        + '（Baozi 代跑，agent 看不到这次结果）'));
       if(e.cmd) box.appendChild(el('div','elevcmd', e.cmd));
       box.appendChild(el('pre',null,(e.out||'（没有输出）').slice(0,8000)));
-      // 这句只会在一种情况下出现：ChatWin 本身被塞进了带 NoNewPrivs 的环境里
+      // 这句只会在一种情况下出现：Baozi 本身被塞进了带 NoNewPrivs 的环境里
       // （从某些终端/容器启动），pkexec 的 setuid 也被内核忽略。说清楚，别让人以为密码错了。
       if((e.out||'').indexOf('must be setuid root')>=0)
-        box.appendChild(el('p','warn','这次失败跟密码无关：ChatWin 自己被启动在了一个禁 setuid 的环境里。'
+        box.appendChild(el('p','warn','这次失败跟密码无关：Baozi 自己被启动在了一个禁 setuid 的环境里。'
           + '从桌面图标/启动器重新打开它，这条就能正常弹授权框。'));
       tl.appendChild(box); scroll();
       break;
@@ -1818,10 +1818,10 @@ function renderPerm(e){
   const byAsk=(e.transport||transportMode)==='ask';
   if(!elev) card.appendChild(el('p',null, byAsk
     ? '请求经 Ask 转来。允许则本轮继续；拒绝则该步骤跳过，之后可在待答箱补答。'
-    : '本地应答（Ask 未在线）。选「以后都」记在 ChatWin 自己的一份表里，不影响 Ask 的策略。'));
+    : '本地应答（Ask 未在线）。选「以后都」记在 Baozi 自己的一份表里，不影响 Ask 的策略。'));
   const row=el('div','row');
   if(elev){
-    // agent 那边的进程提不了权，这条只能由 ChatWin 自己在宿主机上跑——点一下才跑，
+    // agent 那边的进程提不了权，这条只能由 Baozi 自己在宿主机上跑——点一下才跑，
     // 跑完不记忆，结果只给用户看。不点就什么都不发生。
     const run=el('button','btn pri','用管理员权限执行');
     run.onclick=()=>{ run.disabled=true; run.textContent='等待系统授权…'; if(chat) chat.elevateRun(e.rid, e.cmd); };
@@ -2014,21 +2014,21 @@ const sideBtn=document.getElementById('sideBtn'), sideFold=document.getElementBy
 function applySide(off){ document.body.classList.toggle('sideoff', !!off); }
 function toggleSide(){
   const off=!document.body.classList.contains('sideoff');
-  applySide(off); if(chat) chat.setUiPref('chatwin_side_collapsed', off?'1':'0');
+  applySide(off); if(chat) chat.setUiPref('baozi_side_collapsed', off?'1':'0');
 }
 if(sideBtn) sideBtn.onclick=toggleSide;
 if(sideFold) sideFold.onclick=toggleSide;
 document.addEventListener('keydown', ev=>{
   if((ev.ctrlKey||ev.metaKey) && (ev.key==='b'||ev.key==='B')){ ev.preventDefault(); toggleSide(); }
 });
-if(chat) Promise.resolve(chat.uiPref('chatwin_side_collapsed')).then(v=>applySide(v==='1'));
+if(chat) Promise.resolve(chat.uiPref('baozi_side_collapsed')).then(v=>applySide(v==='1'));
 inp.focus();
 if(pbtn && chat) Promise.resolve(chat.panelSideOpen()).then(v=>panelState(!!v));
 // 四态卡（P20）：missing / partial / broken / unauth；authed 时收起
 function cliCard(s, extra){
   const c=document.getElementById('cli'); if(!c) return;
   const T={
-    missing:{t:'未检测到豆包 CLI',d:'chatwin 需要本机的 doubao 命令行。复制下面两条命令执行：第一条要求管理员认证，只装启动器；第二条不需要认证，把运行时下到你自己的目录。',
+    missing:{t:'未检测到豆包 CLI',d:'baozi 需要本机的 doubao 命令行。复制下面两条命令执行：第一条要求管理员认证，只装启动器；第二条不需要认证，把运行时下到你自己的目录。',
       cmd:"pkexec sh -c \"npm i -g '@bytedance/doubao-cli' --registry=https://registry.npmjs.org/ --ignore-scripts\"\nnode /usr/local/lib/node_modules/@bytedance/doubao-cli/scripts/install.cjs"},
     partial:{t:'豆包 CLI 已安装，运行时缺失',d:'启动器在，运行时没装好。补一条命令即可，不需要管理员权限。',
       cmd:'node /usr/local/lib/node_modules/@bytedance/doubao-cli/scripts/install.cjs'},
@@ -2131,8 +2131,8 @@ int main(int argc, char **argv) {
 
         {
             const QStringList cands{QCoreApplication::applicationDirPath() + "/qwebchannel.js",
-                                    QStringLiteral("/usr/lib/chatwin/qwebchannel.js"),
-                                    QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/chatwin/qwebchannel.js"};
+                                    QStringLiteral("/usr/lib/baozi/qwebchannel.js"),
+                                    QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/baozi/qwebchannel.js"};
             QString found;
             for (const QString &p : cands)
                 if (QFileInfo::exists(p)) { found = p; break; }
@@ -2164,9 +2164,9 @@ int main(int argc, char **argv) {
 
     // 启动目录优先级：显式 --cwd > 用户设的默认工作空间 > 主目录
     QString cwd = args.contains("--cwd") ? args.value(args.indexOf("--cwd") + 1)
-                        : (cfgGet("chatwin_cwd").toString().isEmpty()
+                        : (cfgGet("baozi_cwd").toString().isEmpty()
                                ? QString::fromUtf8(qgetenv("HOME"))
-                               : cfgGet("chatwin_cwd").toString());
+                               : cfgGet("baozi_cwd").toString());
     // 目录不存在时 CLI 会一直连不上（顶栏永远停在“连接中”，一句解释都没有）。
     // 这里退回主目录，并把原因说出来，别让用户对着“连接中”猜。
     bool cwdFallback = false;
@@ -2195,8 +2195,8 @@ int main(int argc, char **argv) {
 
     QFile jsf(QCoreApplication::applicationDirPath() + "/qwebchannel.js");
     // 装到 /usr/bin 之后同目录没有这个脚本，按标准安装位置回退
-    if (!jsf.exists()) jsf.setFileName(QStringLiteral("/usr/lib/chatwin/qwebchannel.js"));
-    if (!jsf.exists()) jsf.setFileName(QDir::homePath() + QStringLiteral("/.local/share/chatwin/qwebchannel.js"));
+    if (!jsf.exists()) jsf.setFileName(QStringLiteral("/usr/lib/baozi/qwebchannel.js"));
+    if (!jsf.exists()) jsf.setFileName(QDir::homePath() + QStringLiteral("/.local/share/baozi/qwebchannel.js"));
     const QString channelJs = jsf.open(QIODevice::ReadOnly) ? QString::fromUtf8(jsf.readAll()) : QString();
 
     QWidget win;
@@ -2265,7 +2265,7 @@ int main(int argc, char **argv) {
     }
     bridge->setCwd(cwd);
     // 面板开合：宽度记在 config；收起时把预览里的 WebEngine 拆掉，别常驻一个渲染进程
-    const int panelW = qBound(360, cfgGet(QStringLiteral("chatwin_panel_w"), 468).toInt(), 620);
+    const int panelW = qBound(360, cfgGet(QStringLiteral("baozi_panel_w"), 468).toInt(), 620);
     bool paneGrown = false;          // 面板是不是靠"把窗口往右撑开"腾的位
     int widthBeforeGrow = 0;         // 撑开前的窗口宽度，收起时缩回去
     std::function<void(bool, const QString &)> applyPanel =
@@ -2359,7 +2359,7 @@ int main(int argc, char **argv) {
     lay->addWidget(body, 1);
 
     // 几何：位置 + 尺寸都记；校验窗口至少有 30% 落在某块屏幕里，否则回退居中。
-    const QJsonObject geo = cfgGet("chatwin_geometry").toObject();
+    const QJsonObject geo = cfgGet("baozi_geometry").toObject();
     QSize want(1040, 700);
     QPoint at;
     bool placed = false;
@@ -2384,7 +2384,7 @@ int main(int argc, char **argv) {
     QObject::connect(&geoTimer, &QTimer::timeout, [&win, &paneGrown, &widthBeforeGrow] {
         // 面板撑开的那一段宽度不写进配置：否则下次启动会以"已经撑开"的宽度起手，再撑一次就叠了
         const int wSave = (paneGrown && widthBeforeGrow > 0) ? widthBeforeGrow : win.width();
-        cfgSet("chatwin_geometry", QJsonObject{{"x", win.x()}, {"y", win.y()},
+        cfgSet("baozi_geometry", QJsonObject{{"x", win.x()}, {"y", win.y()},
                                                 {"w", wSave}, {"h", win.height()}});
     });
     struct Watch : QObject {
@@ -2398,7 +2398,7 @@ int main(int argc, char **argv) {
     watch.t = &geoTimer;
     win.installEventFilter(&watch);
 
-    view.setHtml(buildHtml(theme, title, cwd, channelJs), QUrl("chatwin://local/"));
+    view.setHtml(buildHtml(theme, title, cwd, channelJs), QUrl("baozi://local/"));
     if (!autoPrompt2.isEmpty()) {
         // 同样只发一次：崩溃接回后 ready 会再来，重发会让“队列保住”看起来像发了两遍
         autoPrompt2Once = std::make_shared<bool>(false);
@@ -2433,7 +2433,7 @@ int main(int argc, char **argv) {
     // 界面就永远停在「连接中」。以前这里用了默认工作空间，必错。
     if (!resumeLive.isEmpty() && !args.contains("--cwd")) {
         QFile rf(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
-                 + QStringLiteral("/chatwin/registry.json"));
+                 + QStringLiteral("/baozi/registry.json"));
         if (rf.open(QIODevice::ReadOnly)) {
             const QJsonArray arr = QJsonDocument::fromJson(rf.readAll())
                                        .object().value("sessions").toArray();
@@ -2450,7 +2450,7 @@ int main(int argc, char **argv) {
     // --new 强制开新会话；--cwd 显式给了目录，也当作要开新的。
     if (resumeLive.isEmpty() && !args.contains("--new") && !args.contains("--cwd")) {
         QFile rf(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
-                 + QStringLiteral("/chatwin/registry.json"));
+                 + QStringLiteral("/baozi/registry.json"));
         if (rf.open(QIODevice::ReadOnly)) {
             const QJsonArray arr = QJsonDocument::fromJson(rf.readAll())
                                        .object().value("sessions").toArray();

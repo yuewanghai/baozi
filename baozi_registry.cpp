@@ -1,4 +1,4 @@
-#include "chatwin_registry.h"
+#include "baozi_registry.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -13,7 +13,7 @@
 #include <QTimer>
 #include <memory>
 
-#include "chatwin_agent.h"
+#include "baozi_agent.h"
 
 QJsonObject RegEntry::toJson() const {
     return QJsonObject{{"uuid", uuid}, {"cli", cli}, {"title", title}, {"cwd", cwd},
@@ -34,15 +34,15 @@ RegEntry RegEntry::fromJson(const QJsonObject &o) {
     return e;
 }
 
-// 会话转录与登记簿同放在 ~/.local/share/chatwin/ 下。
+// 会话转录与登记簿同放在 ~/.local/share/baozi/ 下。
 QString SessionRegistry::histDir() {
     return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
-        + "/chatwin/sessions";
+        + "/baozi/sessions";
 }
 
 QString SessionRegistry::regPath() {
     return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
-        + "/chatwin/registry.json";
+        + "/baozi/registry.json";
 }
 
 SessionRegistry::SessionRegistry(QObject *parent) : QObject(parent) { reload(); }

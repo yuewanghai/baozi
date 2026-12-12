@@ -1,4 +1,4 @@
-// chatwin_agent.h —— 外部依赖路径的唯一解析入口
+// baozi_agent.h —— 外部依赖路径的唯一解析入口
 //
 // 启动会话、--list / rename / delete、--doctor 必须共用这一个函数。
 // 以前是四处各写一套：registry 写死 /usr/local/bin/doubao，启动走 PATH 兜底，
