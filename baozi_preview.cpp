@@ -858,9 +858,13 @@ void Preview::officeSheetOpen() {
         return;
     }
     const QString py = QStandardPaths::findExecutable("python3");
-    const QString script = QCoreApplication::applicationDirPath()
-                           + QStringLiteral("/xlsx2html.py");
-    if (py.isEmpty() || !QFileInfo::exists(script)) {
+    // 安装态在 /usr/lib/baozi，源码树在程序同级目录
+    QString script;
+    for (const QString &c : {QCoreApplication::applicationDirPath() + QStringLiteral("/xlsx2html.py"),
+                             QStringLiteral("/usr/lib/baozi/xlsx2html.py")}) {
+        if (QFileInfo::exists(c)) { script = c; break; }
+    }
+    if (py.isEmpty() || script.isEmpty()) {
         // 缺解析器就退回版式：宁可看 52dpi 的整页，也别留一块空白
         m_officeAs = "layout";
         rebuild();

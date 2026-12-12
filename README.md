@@ -85,7 +85,6 @@ State lives in `~/.config/baozi/` (config) and `~/.local/share/baozi/` (registry
 - Linux/X11 only; no Wayland-native path yet.
 - One window per session, and no multi-window tiling — that is a deliberate deferral, not an oversight.
 - Attachments are passed as file paths in the prompt text; ACP currently has no `image` content block here, and Baozi does not pretend otherwise.
-- `install.sh` in this repo is an early copy of ask-gateway's installer and still points at the old monorepo layout (`tools/askd/...`). Use `package_deb.sh` for installs.
 - No sandbox around tool execution beyond what the agent itself enforces.
 
 ## Try it without an account

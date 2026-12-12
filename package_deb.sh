@@ -53,6 +53,7 @@ install -m 755 "$DIR/proxy-rs/target/release/acp-ask-proxy" "$ROOT/usr/bin/acp-a
 install -m 644 "$DIR/qwebchannel.js" "$ROOT/usr/lib/baozi/qwebchannel.js"
 # 演示 agent：--demo 用的假模型，走真 ACP 协议
 install -m 755 "$DIR/tests/demo_agent.py" "$ROOT/usr/lib/baozi/demo_agent.py"
+install -m 755 "$DIR/xlsx2html.py" "$ROOT/usr/lib/baozi/xlsx2html.py"
 install -m 644 "$DIR/io.github.yuewanghai.baozi.metainfo.xml" \
     "$ROOT/usr/share/metainfo/io.github.yuewanghai.baozi.metainfo.xml"
 

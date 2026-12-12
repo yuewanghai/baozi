@@ -85,7 +85,6 @@ sudo dpkg -i baozi_0.9.16_amd64.deb
 - 只支持 Linux/X11，暂时没有 Wayland 原生路径。
 - 一个会话一个窗口，没有多窗口平铺——是有意推迟，不是漏掉。
 - 附件按文件路径塞进 prompt 文本；ACP 这边目前没有 `image` 内容块，Baozi 不假装有。
-- 仓库里的 `install.sh` 是 ask-gateway 安装脚本的早期副本，路径仍指向旧的单仓布局（`tools/askd/...`）。安装请用 `package_deb.sh`。
 - 除 Agent 自身的约束外，工具执行没有额外沙箱。
 
 ## 不登录也能看

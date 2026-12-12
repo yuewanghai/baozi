@@ -180,7 +180,7 @@ private:
     AcpClient *m_acp;                      // 当前活动实例
     QHash<QString, AcpClient *> m_pool;    // sid -> 停放中的实例
     QStringList m_lru;                     // 最近使用在前
-    int m_poolMax = 6;                     // 常驻上限（含当前活动）；CHATWIN_POOL 可覆盖
+    int m_poolMax = 6;                     // 常驻上限（含当前活动）；BAOZI_POOL 可覆盖
     SessionRegistry *m_reg;
     QStringList m_queue;
     QString m_pendingAfterCancel;   // 打断后要补发的那条

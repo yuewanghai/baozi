@@ -1,5 +1,6 @@
 # 构建产物：源码仓库不装二进制
 /baozi
+/chatwin
 *.deb
 *.moc
 moc_*.cpp
