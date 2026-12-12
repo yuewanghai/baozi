@@ -2249,11 +2249,12 @@ window.cliState=cliCard;
     syncOk();
   }
 
+  // 有选项块就必须选；只有文字/表单块时，必须真的写了东西才让提交。
+  // 空提交会把"没作答"当成"同意"，这一步不能省。
   function syncOk(){
-    var p = st && st.ask || {};
-    if(p.mode==='confirm'){ OK.disabled=false; return; }
-    if(p.mode==='form'||p.mode==='text'){ OK.disabled=false; return; }
-    OK.disabled = !(st.sel || st.picks.size || (document.getElementById('askInp')||{}).value);
+    var inp = document.getElementById('askInp');
+    if(st.hasPick){ OK.disabled = !(st.sel || st.picks.size); return; }
+    OK.disabled = inp ? !String(inp.value||'').trim() : false;
   }
 
   function block(b){
@@ -2310,8 +2311,16 @@ window.cliState=cliCard;
     if(p.impact) notes+='<div class="ask-note"><b>影响</b>'+esc(p.impact)+'</div>';
     NOTES.innerHTML=notes;
     BODY.innerHTML='';
-    var drawn=0;
-    (p.blocks||[]).forEach(function(b){ if(block(b)) drawn++; });
+    var drawn=0, hasPick=false;
+    (p.blocks||[]).forEach(function(b){
+      var t=b.type||'';
+      if(block(b)){
+        drawn++;
+        if(b.items && (t==='choice_cards'||t==='cards'||t==='choice'||t==='multi_list'||t==='list'))
+          hasPick = true;
+      }
+    });
+    st.hasPick = hasPick;
     if(!drawn && p.mode!=='form' && p.mode!=='text'){
       var d=document.createElement('div'); d.className='ask-note';
       d.textContent='这张卡里的块 Baozi 还画不了，直接写你的选择，或到 Ask 窗口里看。';
@@ -2320,7 +2329,7 @@ window.cliState=cliCard;
       ta.placeholder='直接写你的选择'; ta.oninput=syncOk; BODY.appendChild(ta);
     }
     if(p.allow_unsure===false){ UN.style.display='none'; } else UN.style.display='';
-    OK.disabled = !(p.mode==='confirm'||p.mode==='form'||p.mode==='text');
+    syncOk();
     L.classList.add('on'); L.setAttribute('aria-hidden','false');
     tone(); clearInterval(tick); tick=setInterval(tone, 1000);
     setTimeout(function(){ try{ OK.focus(); }catch(_){} }, 30);

@@ -10,7 +10,7 @@
 #     baozi 里有回退查找。
 set -eu
 
-VER="0.9.19"
+VER="0.9.20"
 DIR="$(cd "$(dirname "$0")" && pwd)"
 ICONDIR="${ICONDIR:-/tmp/bzicon}"
 ROOT="/tmp/bzdeb/baozi"

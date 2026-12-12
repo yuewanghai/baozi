@@ -76,6 +76,12 @@
   </screenshots>
 
   <releases>
+    <release version="0.9.20" date="2026-12-12">
+      <description>
+        <p>Ask card: submitting is gated on a real answer. With choice blocks the confirm button stays disabled until something is picked, and free-text cards require non-empty input, so an empty submit can no longer be read as consent.</p>
+        <p xml:lang="zh-CN">Ask 卡片收紧提交条件：带选项的卡必须选中才可提交，自由输入卡必须写了内容才可提交，避免空提交被当成“同意”。</p>
+      </description>
+    </release>
     <release version="0.9.19" date="2026-12-12">
       <description>
         <p>Registers as a renderer for the Ask decision gateway: when askd is running, decision cards are drawn inside the Baozi window instead of a separate dialog.</p>
