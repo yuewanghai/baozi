@@ -375,10 +375,40 @@ void AcpClient::handleUpdate(const QJsonObject &u) {
     const QString kind = u.value("sessionUpdate").toString();
     if (kind == "agent_message_chunk" || kind == "agent_thought_chunk") {
         const QJsonObject c = u.value("content").toObject();
-        if (c.value("type").toString() == "text") {
+        const QString ct = c.value("type").toString();
+        if (ct == "text" || ct.isEmpty()) {
             const QString t = c.value("text").toString();
             if (kind == "agent_message_chunk") emit chunk(t);
             else emit thought(t);
+            return;
+        }
+        // 除 text 以外的内容块以前是静默丢掉的。豆包 CLI 2.40.2 的正文只发 text
+        // （图都在工具结果的 [Image](url) 里），但客户端不该假定它永远如此：
+        // image 转成 data: URL 的图片行，交给已有的 Markdown 图片渲染；
+        // resource_link 至少把 URL 露出来，不让内容凭空消失。
+        if (kind != "agent_message_chunk") return;
+        if (ct == "image") {
+            const QString mt = c.value("mimeType").toString(QStringLiteral("image/png"));
+            QString b64 = c.value("data").toString();
+            const QString uri = c.value("uri").toString();
+            if (b64.isEmpty() && uri.startsWith(QStringLiteral("data:image/"))) {
+                const int comma = uri.indexOf(',');
+                if (comma > 0) b64 = uri.mid(comma + 1);
+            }
+            if (b64.isEmpty()) return;
+            if (b64.size() > 6 * 1024 * 1024) {
+                emit note(QStringLiteral("有一张图超过 4 MB，已跳过不显示"));
+                return;
+            }
+            emit chunk(QStringLiteral("\n\n[Image](data:%1;base64,%2)\n\n").arg(mt, b64));
+            return;
+        }
+        if (ct == "resource_link") {
+            const QString uri = c.value("uri").toString();
+            if (uri.isEmpty()) return;
+            const QString nm = c.value("name").toString(uri);
+            emit chunk(QStringLiteral("\n\n[%1](%2)\n\n").arg(nm, uri));
+            return;
         }
         return;
     }

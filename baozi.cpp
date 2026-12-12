@@ -589,6 +589,18 @@ textarea{width:100%;height:46px;resize:none;border:0;outline:0;background:transp
      display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .md img.inl{max-width:238px;max-height:220px;border-radius:9px;border:1px solid var(--line);vertical-align:top;
      margin:2px 6px 2px 0;background:#f6f7f9}
+/* 多图并排：统一裁成同高，图注才对得齐 */
+.figrow{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 8px}
+.figrow figure.fig{margin:0;max-width:calc(50% - 4px)}
+.figrow figure.fig img{height:168px;width:auto;max-width:100%;object-fit:cover}
+/* 正文配图带：正文自己没提图、但这一轮的工具确实搜回来图时，收成一条挂在末尾。
+   标签写明来源，不伪装成正文的一部分 */
+.turnfigs{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)}
+.turnfigs .tflab{font-size:11px;color:var(--dim);margin-bottom:6px}
+.turnfigs .tfrow{display:flex;gap:7px;overflow-x:auto;padding-bottom:4px}
+.turnfigs .tfrow a{flex:0 0 auto;display:block}
+.turnfigs .tfrow img{width:124px;height:84px;object-fit:cover;border-radius:8px;border:1px solid var(--line);
+     background:#f6f7f9;display:block}
 .imgwall{display:flex;flex-wrap:wrap;gap:8px;padding:9px 10px}
 .imgwall .cell{width:132px;flex:0 0 auto}
 .imgwall .cell a{display:block;text-decoration:none}
@@ -917,25 +929,130 @@ function addThought(text){
   return node;
 }
 function sys(text, kind){ const n=el('div','note'+(kind?' '+kind:''),text); tl.appendChild(n); scroll(); }
-function user(text, mark){ const d=el('div','u'+(mark?' mark':''),text); tl.appendChild(d); curA=null; scroll(); }
+function user(text, mark){ const d=el('div','u'+(mark?' mark':''),text); tl.appendChild(d); curA=null;
+  TURN_IMGS=[];   // 新的一轮：上一轮的工具配图不能漏到这一轮来
+  scroll(); }
 
 // —— 最小 Markdown 渲染：不做完整方言，只覆盖模型实际会输出的那些 ——
 function escHtml(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 // 图片地址只放行 http(s) 与 data:image，别的（javascript:、file:）一律当普通文字
 function imgSrc(u){ return /^(https?:|data:image\/)/i.test(u||'') ? u : ''; }
 function attr(s){ return String(s||'').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
-function figHtml(img,cap,src){
+function figHtml(img,cap,src,defer){
   const u=imgSrc(img); if(!u) return '';
-  const href=(src && imgSrc(src)) ? src : u;
-  return '<figure class="fig"><a href="'+attr(href)+'" target="_blank" rel="noopener">'
-       + '<img src="'+attr(u)+'" alt="'+attr(cap)+'" loading="lazy" referrerpolicy="no-referrer"></a>'
+  const isData=/^data:/i.test(u);   // 内联图没有可跳转的页面，别包一层无效链接
+  const href=isData ? '' : ((src && imgSrc(src)) ? src : u);
+  // defer：先把地址放在 data-src，插入后再错峰拉。一次插六张同时发请求会撞 CDN 限流
+  const inner='<img '+(defer?'data-src':'src')+'="'+attr(u)+'" alt="'+attr(cap)+'" loading="lazy" referrerpolicy="no-referrer">';
+  return '<figure class="fig">'
+       + (href? '<a href="'+attr(href)+'" target="_blank" rel="noopener">'+inner+'</a>' : inner)
        + (cap? '<figcaption>'+cap+'</figcaption>' : '') + '</figure>';
+}
+// —— 正文配图 ——
+// ACP 的正文通道只有文字：模型把图交给工具结果（[Image](url) 成对结构），正文里只写
+// “上图为……”这类指代。官方客户端的图文混排是它自己拼的，协议里没有这条。所以这里
+// 反过来做：这一轮工具搜回来哪些图，就按顺序补进正文；正文不提图就收成末尾一条配图带。
+let TURN_IMGS=[];
+function pushTurnImgs(items){
+  (items||[]).forEach(it=>{
+    const u=imgSrc(it&&it.img); if(!u) return;
+    if(TURN_IMGS.some(x=>x.img===u)) return;
+    TURN_IMGS.push({img:u,cap:(it.cap||''),src:(it.src||'')});
+  });
+}
+// 只认明确指向图片的说法；“图片”“图”这种泛词不算，否则正文里随便一句都会插图。
+// 下行指代常见写法是“下面先放几张实拍图”，所以把“几张…图/照片”也算进来。
+const FIG_REF=/(?:上|下)(?:图|面(?:这|那)?张)|如(?:图|下)|配图|图中|这(?:张|几[张幅])图|几[张幅][^。！？\n]{0,8}(?:实拍|参考|相关|实景)?(?:图|照片)/;
+const FIG_PLURAL=/几[张幅]|这些|以下|如下|下面|一组/;
+// 一批图同时设 src 会撞上图片 CDN 的瞬时并发限制，表现是"只有头一两张出来，其余空白"。
+// 所以错峰设地址，失败再补两次，全失败就先留空（不画裂图框）。
+function loadStaggered(root){
+  const ims=Array.prototype.slice.call(root.querySelectorAll('img[data-src]'));
+  ims.forEach((im,idx)=>{
+    const src=im.getAttribute('data-src');
+    im.removeAttribute('data-src');
+    if(!src) return;
+    let tries=0, dead=false;
+    im.onerror=()=>{
+      if(dead) return;
+      if(++tries<3){
+        setTimeout(()=>{ if(dead) return; im.removeAttribute('src');
+          setTimeout(()=>{ if(!dead) im.src=src; }, 160*tries); }, 700*tries);
+        return;
+      }
+      dead=true;
+    };
+    im.onload=()=>{ tries=0; };
+    setTimeout(()=>{ if(!dead) im.src=src; }, Math.min(idx*90, 1200));
+  });
+}
+// 搜索结果标题常是「主题-主题-素材-站点」的堆叠，原样当图注会把一长串站点名铺在图上
+function cleanCap(s){
+  let t=String(s||'').trim();
+  if(!t) return '';
+  const parts=t.split(/[-–—|｜_]/).map(x=>x.trim()).filter(Boolean);
+  if(parts.length>1) t=parts[0];
+  t=t.replace(/[（(]\s*[)）]/g,'').trim();
+  if(t.length>32) t=t.slice(0,31)+'…';
+  return t;
+}
+// 按字面相关度挑图：正文说“三潭印月”，就别把“断桥”那张放上去。
+// 用 2 字组合求交集，够粗但足够把明显无关的候选排到后面；都没命中就按顺序取。
+function pickFig(txt){
+  const norm=x=>String(x||'').replace(/[^\u4e00-\u9fa5A-Za-z0-9]/g,'');
+  const grams=x=>{ const t=norm(x), m={}; for(let i=0;i+1<t.length;i++){ const g=t.substr(i,2); m[g]=(m[g]||0)+1; } return m; };
+  const tg=grams(txt);
+  let best=-1, bestScore=0;
+  TURN_IMGS.forEach((it,i)=>{
+    if(it.used) return;
+    const ig=grams(it.cap);
+    let sc=0; Object.keys(ig).forEach(g=>{ if(tg[g]) sc++; });
+    if(sc>bestScore){ bestScore=sc; best=i; }
+  });
+  if(best<0) best=TURN_IMGS.findIndex(it=>!it.used);
+  if(best<0) return null;
+  TURN_IMGS[best].used=true;
+  return TURN_IMGS[best];
+}
+function spliceTurnFigs(body){
+  if(!body || !TURN_IMGS.length) return;
+  if(body.querySelector('figure.fig,img.inl')) return;   // 正文自己带了图，不重复添
+  TURN_IMGS.forEach(it=>{ it.used=false; });
+  const kids=Array.prototype.slice.call(body.children);
+  let placed=0;
+  kids.forEach(k=>{
+    if(!/^(P|LI|BLOCKQUOTE|H[1-6])$/.test(k.tagName)) return;
+    const txt=k.textContent||'';
+    if(!FIG_REF.test(txt)) return;
+    // “放几张”“如下图这组”说的是多张，只补一张会显得图文不符
+    const take=FIG_PLURAL.test(txt) ? 3 : 1;
+    let html='', n=0;
+    for(let i=0;i<take;i++){
+      const it=pickFig(txt); if(!it) break;
+      html+=figHtml(it.img,cleanCap(it.cap),it.src,true); n++;
+    }
+    if(!html) return;
+    // 多张并排时统一高度，否则竖图横图混在一起图注会高低错位
+    k.insertAdjacentHTML('afterend', n>1 ? '<div class="figrow">'+html+'</div>' : html);
+    placed+=n;
+  });
+  if(placed){ loadStaggered(body); return; }
+  const rest=TURN_IMGS.filter(it=>!it.used).slice(0,6);
+  if(!rest.length) return;
+  let h='<div class="turnfigs"><div class="tflab">本轮配图 · 来自工具搜索结果</div><div class="tfrow">';
+  rest.forEach(it=>{
+    h+='<a href="'+attr(it.src||it.img)+'" target="_blank" rel="noopener" title="'+attr(cleanCap(it.cap))+'">'
+      +'<img data-src="'+attr(it.img)+'" alt="'+attr(cleanCap(it.cap))+'" loading="lazy" referrerpolicy="no-referrer"></a>';
+  });
+  h+='</div></div>';
+  body.insertAdjacentHTML('beforeend',h);
+  loadStaggered(body);
 }
 function inlineMd(s){
   return s
-    .replace(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g,
+    .replace(/!\[([^\]]*)\]\(((?:https?:\/\/|data:image\/)[^)\s]+)\)/g,
              (m,a,u)=>'<img class="inl" src="'+attr(u)+'" alt="'+attr(a)+'" loading="lazy" referrerpolicy="no-referrer">')
-    .replace(/\[Image\]\((https?:\/\/[^)\s]+)\)/gi,
+    .replace(/\[Image\]\(((?:https?:\/\/|data:image\/)[^)\s]+)\)/gi,
              (m,u)=>'<img class="inl" src="'+attr(u)+'" alt="" loading="lazy" referrerpolicy="no-referrer">')
     .replace(/`([^`]+)`/g, (m,a)=>'<code>'+a+'</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
@@ -964,7 +1081,7 @@ function mdBlocks(src){
     if(!ln.trim()){ flushPara(); flushList(); flushQuote(); continue; }
     // 独占一行的 [Image](url)：豆包搜索结果的图片就是这种写法，后面一行是 [标题](页面) 或 [Source](页面)。
     // 标题当图注，Source 只当跳转链接；两行合成一张图，不吃掉别的段落。
-    const im=ln.trim().match(/^\[Image\]\((https?:\/\/[^)\s]+)\)$/i);
+    const im=ln.trim().match(/^\[Image\]\(((?:https?:\/\/|data:image\/)[^)\s]+)\)$/i);
     if(im){
       flushPara(); flushList(); flushQuote();
       let cap='', src='', j=i+1;
@@ -1015,10 +1132,12 @@ function mdToHtml(src){
   return html;
 }
 let mdTimer=null;
-function paintAgent(){
+function paintAgent(final){
   if(!curA) return;
   const body=curA.querySelector('.md');
   if(body) body.innerHTML = mdToHtml(curA._raw||'');
+  // 配图只在收尾时补：流式过程中每 110ms 全量重绘 innerHTML，这时候插图会反复重新加载
+  if(final && body) spliceTurnFigs(body);
   scroll();
 }
 function agent(text){
@@ -1033,7 +1152,7 @@ function agent(text){
   mdTimer=setTimeout(()=>{ mdTimer=null; paintAgent(); },110);
   scroll();
 }
-function flushAgent(){ if(mdTimer){ clearTimeout(mdTimer); mdTimer=null; } paintAgent(); }
+function flushAgent(){ if(mdTimer){ clearTimeout(mdTimer); mdTimer=null; } paintAgent(true); }
 
 // —— 产物卡 ——
 // 只把“真的存在、且落在本会话工作目录里的文件”画成可点卡片。
@@ -1315,6 +1434,7 @@ function renderStepCode(st){
     // 搜索类工具的输出里，图是 [Image](图地址) + 下一行 [标题](页面) 这样的成对结构。
     // 全塞进 <pre> 就只能看到一串链接，所以先把图对挑出来铺成缩略图墙，剩下的文字再进 <pre>。
     const mv=mediaFromOut(st.out);
+    pushTurnImgs(mv.items);   // 正文收尾时按这批图补位（回放同样收，切回历史会话图才不消失）
     if(mv.items.length){
       const wall=el('div','imgwall');
       // 一次搜索能回来二十多张图，全部同时拉会撞上 CDN 的瞬时并发限制，
@@ -1684,6 +1804,9 @@ function renderHistory(items){
     }
     turn=null;
   }
+  // 存档里最后一轮常常没有 done（进程被杀、日志开得晚）。正文的配图是在收尾时补的，
+  // 不在这里补一次，切回历史会话就会看到“正文该有图却没图”。
+  if(curA) flushAgent();
   replaying=false;
   hasTalk = items.some(it=>it.t==='user');
   syncEmpty();
