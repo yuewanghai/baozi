@@ -38,4 +38,5 @@ private:
     QString m_status = QStringLiteral("init");
     QString m_askdVersion;
     bool m_registered = false;
+    int m_backoff = 5000;   // 抢不到 primary 时逐次拉长重试，别每 5 秒空转刷日志
 };

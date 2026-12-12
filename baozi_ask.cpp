@@ -43,6 +43,10 @@ AskRenderer::AskRenderer(QObject *parent) : QObject(parent) {
         m_registered = false;
         m_ping.stop();
         setStatus(QStringLiteral("offline"));
+        // 被别的宿主占着的时候，askd 会在回 busy 之后断开这条连接；对端每 5 秒问一次
+        // 只会把日志刷满。连接本来就不稳，这里也逐次拉长间隔，成功注册才回到 5 秒。
+        m_backoff = qMin(m_backoff * 2, 60000);
+        m_retry.setInterval(m_backoff);
         m_retry.start();
     });
 
@@ -51,6 +55,8 @@ AskRenderer::AskRenderer(QObject *parent) : QObject(parent) {
                 if (m_sock.state() != QLocalSocket::ConnectedState) {
                     m_registered = false;
                     setStatus(QStringLiteral("offline"));
+                    m_backoff = qMin(m_backoff * 2, 60000);
+                    m_retry.setInterval(m_backoff);
                     m_retry.start();
                 }
             });
@@ -73,17 +79,25 @@ AskRenderer::AskRenderer(QObject *parent) : QObject(parent) {
                 emit askClosed(m.value("ticket").toString());
             } else if (st == "ok" && m.contains("role")) {
                 m_registered = true;
+                m_backoff = 5000;
+                m_retry.setInterval(m_backoff);
+                m_retry.stop();
                 m_askdVersion = m.value("askd_version").toString();
                 setStatus(QStringLiteral("ready"));
             } else if (st == "busy") {
-                // 另一个宿主已经在画卡。不抢、不重试，等它退出
+                // 另一个宿主已经在画卡（常见于开了第二个窗口）。不抢，但也不能每 5 秒问一次：
+                // 退避到 1 分钟一轮，等它退出再接管。
                 m_registered = false;
                 setStatus(QStringLiteral("busy"));
+                m_backoff = qMin(m_backoff * 2, 60000);
+                m_retry.setInterval(m_backoff);
                 m_retry.start();
             } else if (st == "error") {
                 qWarning().noquote() << "ASK 渲染器注册失败：" << m.value("code").toString()
                                      << m.value("note").toString();
                 setStatus(QStringLiteral("error"));
+                m_backoff = qMin(m_backoff * 2, 60000);
+                m_retry.setInterval(m_backoff);
                 m_retry.start();
             }
         }
