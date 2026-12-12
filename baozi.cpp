@@ -67,6 +67,7 @@ static QIcon appIcon() {
 
 #include "baozi_acp.h"
 #include "baozi_bridge.h"
+#include "baozi_ask.h"
 #include "md_style.h"
 #include "baozi_registry.h"
 #include "config.h"
@@ -313,6 +314,13 @@ static AcpProbe probeAcp(const QString &bin, int timeoutMs) {
                 : QString::fromUtf8("initialize 超时（%1ms 无响应）").arg(timeoutMs);
     p.kill(); p.waitForFinished(500);
     return r;
+}
+
+// 把任意字符串塞进 runJavaScript 时要变成合法的 JS 字面量。
+// 直接拼引号会在引号/换行/中文标点上炸掉整个脚本。
+static QString jsLit(const QString &s) {
+    const QByteArray j = QJsonDocument(QJsonArray{s}).toJson(QJsonDocument::Compact);
+    return QString::fromUtf8(j.mid(1, j.size() - 2));
 }
 
 static QString buildHtml(const QString &theme, const QString &title,
@@ -572,6 +580,23 @@ textarea{width:100%;height:46px;resize:none;border:0;outline:0;background:transp
 .art .mt2{font-size:11px;color:var(--dim);margin-top:1px}
 .art .go{margin-left:auto;font-size:11px;color:var(--acc);border:1px solid #d5ddfb;background:#fff;
          border-radius:6px;padding:1px 7px;flex:0 0 auto}
+/* 图片：正文里的图与搜索工具卡里的缩略图墙。远程图懒加载，加载失败降级成文字，不留空白框 */
+.md figure.fig{display:inline-block;max-width:238px;margin:2px 8px 8px 0;vertical-align:top}
+.md figure.fig a{display:block;text-decoration:none}
+.md figure.fig img{display:block;max-width:100%;max-height:220px;border-radius:9px;border:1px solid var(--line);
+     background:#f6f7f9}
+.md figure.fig figcaption{font-size:11.5px;color:var(--dim);margin-top:4px;line-height:1.45;
+     display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.md img.inl{max-width:238px;max-height:220px;border-radius:9px;border:1px solid var(--line);vertical-align:top;
+     margin:2px 6px 2px 0;background:#f6f7f9}
+.imgwall{display:flex;flex-wrap:wrap;gap:8px;padding:9px 10px}
+.imgwall .cell{width:132px;flex:0 0 auto}
+.imgwall .cell a{display:block;text-decoration:none}
+.imgwall img{width:132px;height:88px;object-fit:cover;border-radius:7px;border:1px solid var(--line);
+     background:#f6f7f9;display:block}
+.imgwall .cap{font-size:11px;color:var(--dim);margin-top:3px;line-height:1.35;max-height:2.7em;overflow:hidden}
+.imgwall .bad{width:132px;height:88px;border-radius:7px;border:1px dashed var(--line);background:#fafbfc;
+     display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--dim);text-align:center;padding:0 6px}
 /* 步骤里的代码块：默认收起，点和行一起展开 */
 .scode{display:none;margin:2px 0 8px;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:#fff}
 .scode.on{display:block}
@@ -707,6 +732,7 @@ let want={model:null,effort:null,mode:null}, tried={};
 
 new QWebChannel(qt.webChannelTransport, ch => {
   chat = ch.objects.chat;
+  window.askHost = ch.objects.askHost;
   chat.ev.connect(s => onEvt(JSON.parse(s)));
   // 冷启动侧栏：C++ 侧只在 ready / 绑定完成后推 sessions，页面挂载往往比它晚，
   // 于是开机后侧栏一直显示“还没有会话”，直到跑完一轮才刷新。挂载时主动要一次。
@@ -895,8 +921,22 @@ function user(text, mark){ const d=el('div','u'+(mark?' mark':''),text); tl.appe
 
 // —— 最小 Markdown 渲染：不做完整方言，只覆盖模型实际会输出的那些 ——
 function escHtml(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+// 图片地址只放行 http(s) 与 data:image，别的（javascript:、file:）一律当普通文字
+function imgSrc(u){ return /^(https?:|data:image\/)/i.test(u||'') ? u : ''; }
+function attr(s){ return String(s||'').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function figHtml(img,cap,src){
+  const u=imgSrc(img); if(!u) return '';
+  const href=(src && imgSrc(src)) ? src : u;
+  return '<figure class="fig"><a href="'+attr(href)+'" target="_blank" rel="noopener">'
+       + '<img src="'+attr(u)+'" alt="'+attr(cap)+'" loading="lazy" referrerpolicy="no-referrer"></a>'
+       + (cap? '<figcaption>'+cap+'</figcaption>' : '') + '</figure>';
+}
 function inlineMd(s){
   return s
+    .replace(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g,
+             (m,a,u)=>'<img class="inl" src="'+attr(u)+'" alt="'+attr(a)+'" loading="lazy" referrerpolicy="no-referrer">')
+    .replace(/\[Image\]\((https?:\/\/[^)\s]+)\)/gi,
+             (m,u)=>'<img class="inl" src="'+attr(u)+'" alt="" loading="lazy" referrerpolicy="no-referrer">')
     .replace(/`([^`]+)`/g, (m,a)=>'<code>'+a+'</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/\*([^*\n]+)\*/g, '<em>$1</em>')
@@ -917,10 +957,30 @@ function mdBlocks(src){
       rows.slice(1).map(r=>'<tr>'+cells(r).map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table>');
     tbl=[];
   };
-  for(const ln of lines){
+  for(let i=0;i<lines.length;i++){
+    const ln=lines[i];
     if(/^\s*\|/.test(ln)){ flushPara(); flushList(); flushQuote(); tbl.push(ln); continue; }
     if(tbl.length) flushTbl();
     if(!ln.trim()){ flushPara(); flushList(); flushQuote(); continue; }
+    // 独占一行的 [Image](url)：豆包搜索结果的图片就是这种写法，后面一行是 [标题](页面) 或 [Source](页面)。
+    // 标题当图注，Source 只当跳转链接；两行合成一张图，不吃掉别的段落。
+    const im=ln.trim().match(/^\[Image\]\((https?:\/\/[^)\s]+)\)$/i);
+    if(im){
+      flushPara(); flushList(); flushQuote();
+      let cap='', src='', j=i+1;
+      while(j<lines.length && !lines[j].trim()) j++;
+      if(j<lines.length && j<=i+2){
+        const cm=lines[j].trim().match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/);
+        if(cm && !/^Image$/i.test(cm[1])){
+          src=cm[2];
+          if(!/^(Source|来源|图片源)$/i.test(cm[1])) cap=cm[1];
+          i=j;
+        }
+      }
+      const f=figHtml(im[1],cap,src);
+      if(f) out.push(f); else out.push('<p>'+inlineMd(ln.trim())+'</p>');
+      continue;
+    }
     const h=ln.match(/^#{1,4} (.*)$/);
     if(h){ flushPara(); flushList(); flushQuote(); const lv=h[0].match(/^#+/)[0].length; out.push('<h'+lv+'>'+inlineMd(h[1])+'</h'+lv+'>'); continue; }
     if(/^---+$/.test(ln.trim())||/^\*\*\*+$/.test(ln.trim())){ flushPara(); flushList(); flushQuote(); out.push('<hr>'); continue; }
@@ -1251,9 +1311,58 @@ function renderStepCode(st){
   }
   st.box.appendChild(lb);
   if(st.cmd) st.box.appendChild(el('pre',null,prettyCmd(st.cmd)));
-  if(st.out) st.box.appendChild(el('pre','out',st.out));
+  if(st.out){
+    // 搜索类工具的输出里，图是 [Image](图地址) + 下一行 [标题](页面) 这样的成对结构。
+    // 全塞进 <pre> 就只能看到一串链接，所以先把图对挑出来铺成缩略图墙，剩下的文字再进 <pre>。
+    const mv=mediaFromOut(st.out);
+    if(mv.items.length){
+      const wall=el('div','imgwall');
+      mv.items.slice(0,30).forEach(it=>{
+        const cell=el('div','cell');
+        const a=document.createElement('a');
+        a.href=(imgSrc(it.src)||imgSrc(it.img));
+        a.target='_blank'; a.rel='noopener'; a.title=it.cap||it.img;
+        const im=document.createElement('img');
+        im.src=it.img; im.loading='lazy'; im.referrerPolicy='no-referrer';
+        im.onerror=()=>{ const b=el('div','bad','加载失败 · 点开原图'); if(a.parentNode===cell) cell.replaceChild(b,a); };
+        a.appendChild(im); cell.appendChild(a);
+        if(it.cap) cell.appendChild(el('div','cap',it.cap));
+        wall.appendChild(cell);
+      });
+      st.box.appendChild(wall);
+      if(mv.rest) st.box.appendChild(el('pre','out',mv.rest));
+      // 有图的步骤默认摊开一次：否则图藏在折叠里，等于没修
+      if(!st.autoOpened){ st.autoOpened=1; st.open=true; st.box.classList.add('on'); st.cv.textContent='⌄'; }
+    } else {
+      st.box.appendChild(el('pre','out',st.out));
+    }
+  }
   st.hb.style.display='';
   st.cv.style.display='';
+}
+// 把工具输出拆成「图片对」和「其余文本」
+function mediaFromOut(out){
+  const lines=(out||'').split('\n'), items=[], rest=[];
+  for(let i=0;i<lines.length;i++){
+    const t=lines[i].trim();
+    const m=t.match(/^\[Image\]\((https?:\/\/[^)\s]+)\)$/i);
+    if(m && imgSrc(m[1])){
+      let cap='', src='', j=i+1;
+      while(j<lines.length && !lines[j].trim()) j++;
+      if(j<lines.length && j<=i+2){
+        const cm=lines[j].trim().match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/);
+        if(cm && !/^Image$/i.test(cm[1])){
+          src=cm[2];
+          if(!/^(Source|来源|图片源)$/i.test(cm[1])) cap=cm[1];
+          i=j;
+        }
+      }
+      items.push({img:m[1],cap,src});
+      continue;
+    }
+    rest.push(lines[i]);
+  }
+  return {items, rest:rest.join('\n').replace(/\n{3,}/g,'\n\n').trim()};
 }
 function findStep(id){
   if(!turn) return null;
@@ -2056,7 +2165,199 @@ function cliCard(s, extra){
   if(extra) c.appendChild(el('div','err',String(extra)));
 }
 window.cliState=cliCard;
-</script></body></html>)CHAT");
+</script>
+<style>
+/* ---- Ask 卡片：引擎出数据，这里只负责画。视觉跟正文同一套浅色变量 ---- */
+#askLayer{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;
+  background:rgba(24,28,36,.28);backdrop-filter:blur(1.5px)}
+#askLayer.on{display:flex}
+.ask-card{width:min(560px,calc(100vw - 80px));max-height:calc(100vh - 80px);overflow:auto;
+  background:var(--bg,#fff);border:1px solid var(--line,#e5e8ee);border-radius:14px;
+  box-shadow:0 18px 48px rgba(24,28,36,.18);padding:18px 20px 14px;position:relative}
+.ask-head{display:flex;align-items:flex-start;gap:8px;margin-bottom:6px}
+.ask-lv{flex:none;font-size:11px;line-height:18px;padding:0 7px;border-radius:9px;
+  background:#eef3ff;color:#3a63c8;border:1px solid #d9e3fb;margin-top:2px}
+.ask-hl{flex:1;font-size:16px;font-weight:600;color:var(--txt,#1f2329);line-height:1.45}
+.ask-x{flex:none;width:24px;height:24px;border:0;background:transparent;color:#9aa2ae;
+  border-radius:6px;cursor:pointer;font-size:13px;line-height:1}
+.ask-x:hover{background:#f0f2f6;color:#4a5261}
+.ask-det{color:#5c6472;font-size:13px;line-height:1.65;margin:2px 0 10px;white-space:pre-wrap}
+.ask-note{font-size:12.5px;color:#6b7381;background:#f7f8fa;border:1px solid #eceef3;
+  border-radius:8px;padding:7px 10px;margin:0 0 8px;line-height:1.6}
+.ask-note b{color:#4a5261;font-weight:600;margin-right:6px}
+.ask-body{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.ask-opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line,#e5e8ee);
+  background:#fff;border-radius:10px;padding:10px 12px;cursor:pointer;transition:.12s}
+.ask-opt:hover{border-color:#c9d6f5;background:#fbfcff}
+.ask-opt.on{border-color:#3a63c8;background:#f4f7ff;box-shadow:inset 0 0 0 1px #3a63c8}
+.ask-opt .k{flex:none;width:18px;height:18px;border-radius:50%;border:1.5px solid #cdd3dc;
+  margin-top:2px;display:flex;align-items:center;justify-content:center;font-size:11px;color:#fff}
+.ask-opt.on .k{background:#3a63c8;border-color:#3a63c8}
+.ask-opt .t{flex:1;min-width:0}
+.ask-opt .lb{font-size:13.5px;color:#1f2329;font-weight:500}
+.ask-opt .cs{font-size:12px;color:#78808e;margin-top:2px;line-height:1.55}
+.ask-opt .rec{font-size:11px;color:#2f7d4f;background:#eaf6ee;border:1px solid #cfe9d8;
+  border-radius:8px;padding:0 6px;margin-left:6px}
+.ask-foot{display:flex;align-items:center;gap:8px;border-top:1px solid #f0f2f5;padding-top:10px}
+.ask-t{flex:1;font-size:12px;color:#9aa2ae}
+.ask-btn{border:1px solid var(--line,#e5e8ee);background:#fff;color:#3d4553;border-radius:8px;
+  padding:6px 14px;font-size:13px;cursor:pointer}
+.ask-btn:hover{background:#f5f7fa}
+.ask-btn.pri{background:#3a63c8;border-color:#3a63c8;color:#fff}
+.ask-btn.pri:hover{background:#3358b2}
+.ask-btn:disabled{opacity:.45;cursor:not-allowed}
+.ask-inp{width:100%;border:1px solid var(--line,#e5e8ee);border-radius:8px;padding:8px 10px;
+  font:13px/1.5 inherit;color:#1f2329;resize:vertical;min-height:56px}
+</style>
+<div id="askLayer" aria-hidden="true">
+ <div class="ask-card" role="dialog" aria-modal="true" aria-labelledby="askHl">
+  <div class="ask-head"><span class="ask-lv" id="askLv" style="display:none"></span>
+   <span class="ask-hl" id="askHl"></span>
+   <button class="ask-x" id="askX" title="关闭（这张票会转待答箱）">✕</button></div>
+  <div class="ask-det" id="askDet"></div>
+  <div id="askNotes"></div>
+  <div class="ask-body" id="askBody"></div>
+  <div class="ask-foot"><span class="ask-t" id="askT"></span>
+   <button class="ask-btn" id="askUnsure">我不确定</button>
+   <button class="ask-btn pri" id="askOk" disabled>确定</button></div>
+ </div>
+</div>
+<script>
+// Ask 卡片渲染：只认 payload 里的结构化字段，不猜语义。
+// 回答原样回传（choice / picks / custom / unsure），作用域与去重都在 askd 里。
+(function(){
+  var st = null, tick = null;
+  var L=document.getElementById('askLayer'), HL=document.getElementById('askHl'),
+      LV=document.getElementById('askLv'), DET=document.getElementById('askDet'),
+      NOTES=document.getElementById('askNotes'), BODY=document.getElementById('askBody'),
+      TT=document.getElementById('askT'), OK=document.getElementById('askOk'),
+      UN=document.getElementById('askUnsure'), X=document.getElementById('askX');
+
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+
+  function tone(){ if(!st) return; var ms=st.deadline-Date.now();
+    if(ms<0) ms=0; var s=Math.round(ms/1000);
+    TT.textContent = s>0 ? ('还有 '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+' 就会转待答箱') : '已到期，正在转待答箱';
+  }
+
+  function pick(id){
+    st.sel = (st.sel===id)? null : id;
+    [].forEach.call(BODY.querySelectorAll('.ask-opt'), function(el){
+      el.classList.toggle('on', el.getAttribute('data-id')===st.sel);
+    });
+    syncOk();
+  }
+
+  function syncOk(){
+    var p = st && st.ask || {};
+    if(p.mode==='confirm'){ OK.disabled=false; return; }
+    if(p.mode==='form'||p.mode==='text'){ OK.disabled=false; return; }
+    OK.disabled = !(st.sel || st.picks.size || (document.getElementById('askInp')||{}).value);
+  }
+
+  function block(b){
+    var t=b.type||'';
+    if(t==='choice_cards'||t==='cards'||t==='choice'){
+      (b.items||[]).forEach(function(it){
+        var el=document.createElement('div');
+        el.className='ask-opt'; el.setAttribute('data-id', it.id||'');
+        el.innerHTML='<span class="k">✓</span><span class="t"><span class="lb">'+esc(it.label||it.id)
+          +(it.recommended?'<span class="rec">推荐</span>':'')+'</span>'
+          +(it.consequence?'<div class="cs">'+esc(it.consequence)+'</div>':'')+'</span>';
+        el.onclick=function(){ pick(it.id||''); };
+        BODY.appendChild(el);
+      });
+      return true;
+    }
+    if(t==='multi_list'||t==='list'){
+      (b.items||[]).forEach(function(it){
+        var el=document.createElement('label');
+        el.className='ask-opt'; el.setAttribute('data-id', it.id||'');
+        el.innerHTML='<input type="checkbox" style="margin-top:3px">'
+          +'<span class="t"><span class="lb">'+esc(it.label||it.id)+'</span>'
+          +(it.consequence?'<div class="cs">'+esc(it.consequence)+'</div>':'')+'</span>';
+        var cb=el.querySelector('input');
+        cb.onchange=function(){
+          if(cb.checked) st.picks.add(it.id); else st.picks.delete(it.id);
+          if(b.max && st.picks.size>b.max){ cb.checked=false; st.picks.delete(it.id); }
+          el.classList.toggle('on', cb.checked); syncOk();
+        };
+        BODY.appendChild(el);
+      });
+      return true;
+    }
+    if(t==='text'||t==='markdown'||t==='note'){
+      var d=document.createElement('div'); d.className='ask-note'; d.textContent=b.text||b.value||'';
+      BODY.appendChild(d); return true;
+    }
+    if(t==='form'||t==='input'){
+      var ta=document.createElement('textarea'); ta.className='ask-inp'; ta.id='askInp';
+      ta.placeholder=(b.fields&&b.fields[0]&&b.fields[0].placeholder)||'在这里写你的想法';
+      ta.oninput=syncOk; BODY.appendChild(ta); return true;
+    }
+    return false;
+  }
+
+  window.askShow = function(ticket, payloadJson, deadlineMs){
+    var p={}; try{ p=JSON.parse(payloadJson); }catch(_){}
+    st={ticket:ticket, ask:p, sel:null, picks:new Set(), deadline:Date.now()+(deadlineMs||90000)};
+    HL.textContent=p.headline||'需要你拍板';
+    if(p.level){ LV.textContent=p.level; LV.style.display=''; } else LV.style.display='none';
+    DET.textContent=p.detail||'';
+    var notes='';
+    if(p.why) notes+='<div class="ask-note"><b>为什么问</b>'+esc(p.why)+'</div>';
+    if(p.impact) notes+='<div class="ask-note"><b>影响</b>'+esc(p.impact)+'</div>';
+    NOTES.innerHTML=notes;
+    BODY.innerHTML='';
+    var drawn=0;
+    (p.blocks||[]).forEach(function(b){ if(block(b)) drawn++; });
+    if(!drawn && p.mode!=='form' && p.mode!=='text'){
+      var d=document.createElement('div'); d.className='ask-note';
+      d.textContent='这张卡里的块 Baozi 还画不了，直接写你的选择，或到 Ask 窗口里看。';
+      BODY.appendChild(d);
+      var ta=document.createElement('textarea'); ta.className='ask-inp'; ta.id='askInp';
+      ta.placeholder='直接写你的选择'; ta.oninput=syncOk; BODY.appendChild(ta);
+    }
+    if(p.allow_unsure===false){ UN.style.display='none'; } else UN.style.display='';
+    OK.disabled = !(p.mode==='confirm'||p.mode==='form'||p.mode==='text');
+    L.classList.add('on'); L.setAttribute('aria-hidden','false');
+    tone(); clearInterval(tick); tick=setInterval(tone, 1000);
+    setTimeout(function(){ try{ OK.focus(); }catch(_){} }, 30);
+  };
+
+  window.askHide = function(ticket){
+    if(st && ticket && st.ticket!==ticket) return;   // 别关掉别人的卡
+    st=null; clearInterval(tick);
+    L.classList.remove('on'); L.setAttribute('aria-hidden','true');
+  };
+
+  OK.onclick=function(){
+    if(!st) return;
+    var inp=document.getElementById('askInp');
+    var raw={choice:st.sel||'', picks:Array.from(st.picks),
+             custom: inp?inp.value:'', event:'pick', scope:'once'};
+    try{ window.askHost.answer(st.ticket, JSON.stringify(raw)); }catch(e){}
+    window.askHide(st.ticket);
+  };
+  UN.onclick=function(){
+    if(!st) return;
+    try{ window.askHost.answer(st.ticket, JSON.stringify({unsure:true, scope:'once'})); }catch(e){}
+    window.askHide(st.ticket);
+  };
+  X.onclick=function(){
+    if(!st) return;
+    try{ window.askHost.cancel(st.ticket, 'dismiss'); }catch(e){}
+    window.askHide(st.ticket);
+  };
+  document.addEventListener('keydown', function(e){
+    if(!st) return;
+    if(e.key==='Escape'){ X.click(); }
+    if(e.key==='Enter' && (e.metaKey||e.ctrlKey) && !OK.disabled){ OK.click(); }
+  });
+})();
+</script>
+</body></html>)CHAT");
     html = html.replace("__VARS__", themeVars(theme))
         .replace("__ICON__", QString::fromUtf8(CW_ICON_B64))
         .replace("__BRAND__", QStringLiteral(BRAND_NAME))
@@ -2259,6 +2560,22 @@ int main(int argc, char **argv) {
     AcpClient *acp = new AcpClient(&win);
     SessionRegistry *reg = new SessionRegistry(&win);
     ChatBridge *bridge = new ChatBridge(acp, reg, &win);
+    // Ask 渲染器：askd 认得我们就把卡片画在这个窗口里；没有 askd 就静默待命，不影响原有功能
+    auto *askHost = new AskRenderer(&win);
+    channel->registerObject(QStringLiteral("askHost"), askHost);
+    // 卡片来了就把窗口提到前面：它在屏幕外等于没问。
+    QObject::connect(askHost, &AskRenderer::askIn, &win,
+                     [&win, &view](const QString &tk, const QString &payload, int dl) {
+                         view.page()->runJavaScript(QStringLiteral("askShow(%1,%2,%3)")
+                                                        .arg(jsLit(tk), jsLit(payload))
+                                                        .arg(dl));
+                         if (win.isMinimized()) win.showNormal();
+                         win.raise();
+                         win.activateWindow();
+                     });
+    QObject::connect(askHost, &AskRenderer::askClosed, &win, [&view](const QString &tk) {
+        view.page()->runJavaScript(QStringLiteral("askHide(%1)").arg(jsLit(tk)));
+    });
     // 池里可能挂着好几个 ACP 子进程；退出时必须一并收摊，否则留孤儿
     QObject::connect(qApp, &QCoreApplication::aboutToQuit, bridge, [bridge] { bridge->shutdownAll(); });
     // 状态文件（登记簿/权限记忆）读盘出问题时，必须让用户看见原因。

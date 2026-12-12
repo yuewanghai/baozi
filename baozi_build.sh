@@ -12,14 +12,16 @@ LIBS="-l:libQt6WebEngineWidgets.so.6 -l:libQt6WebEngineCore.so.6 -l:libQt6Widget
   "$MOC" "$DIR/baozi_acp.h" -o "$DIR/moc_baozi_acp.cpp"
   "$MOC" "$DIR/baozi_bridge.h" -o "$DIR/moc_baozi_bridge.cpp"
   "$MOC" "$DIR/baozi_registry.h" -o "$DIR/moc_baozi_registry.cpp"
+  "$MOC" "$DIR/baozi_ask.h" -o "$DIR/moc_baozi_ask.cpp"
 }
 
 g++ -std=c++17 -fPIC -O2 -Wall -Wextra -I"$DIR" \
   -I"$SYS" -I"$SYS/QtCore" -I"$SYS/QtGui" -I"$SYS/QtWidgets" -I"$SYS/QtNetwork" \
   -I"$EXT" -I"$EXT/QtWebEngineWidgets" -I"$EXT/QtWebEngineCore" -I"$EXT/QtWebChannel" \
   -o "$DIR/baozi" \
-  "$DIR/baozi.cpp" "$DIR/baozi_preview.cpp" "$DIR/baozi_acp.cpp" "$DIR/baozi_bridge.cpp" "$DIR/baozi_registry.cpp" \
-  "$DIR/moc_baozi_acp.cpp" "$DIR/moc_baozi_bridge.cpp" "$DIR/moc_baozi_registry.cpp" \
+  -DBAOZI_VERSION=\"0.9.19\" \
+  "$DIR/baozi.cpp" "$DIR/baozi_preview.cpp" "$DIR/baozi_acp.cpp" "$DIR/baozi_bridge.cpp" "$DIR/baozi_registry.cpp" "$DIR/baozi_ask.cpp" \
+  "$DIR/moc_baozi_acp.cpp" "$DIR/moc_baozi_bridge.cpp" "$DIR/moc_baozi_registry.cpp" "$DIR/moc_baozi_ask.cpp" \
   $LIBS -l:libQt6WebChannel.so.6
 
 echo "built: baozi $(stat -c%s "$DIR/baozi") B"
