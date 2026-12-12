@@ -15,9 +15,9 @@
 #include <QElapsedTimer>
 #include <QDebug>
 
-// 临时计时（CHATWIN_TIMING=1 才开）：定位“切会话卡”到底卡在杀进程、起进程、
+// 临时计时（BAOZI_TIMING=1 才开）：定位“切会话卡”到底卡在杀进程、起进程、
 // 还是 session/load 的回放上。定位完在下一版收掉或保留为可开关的诊断。
-static bool tmOn() { return qEnvironmentVariableIsSet("CHATWIN_TIMING"); }
+static bool tmOn() { return qEnvironmentVariableIsSet("BAOZI_TIMING"); }
 static QElapsedTimer g_sw;
 static void tmMark(const QString &what) {
     if (!tmOn()) return;
@@ -28,12 +28,12 @@ static void tmMark(const QString &what) {
 // ask-gateway 就是个标准 stdio MCP server，这里把它挂上去，模型就多一个原生
 // 决策工具，不必再用 bash 拼 heredoc。
 //
-// 查找顺序：CHATWIN_ASKD → 工程内相对路径 → PATH。
-// 设 CHATWIN_NO_ASK_MCP=1 可显式关掉（排查问题时用）。
+// 查找顺序：BAOZI_ASKD → 工程内相对路径 → PATH。
+// 设 BAOZI_NO_ASK_MCP=1 可显式关掉（排查问题时用）。
 static QJsonArray askGatewayServers() {
-    if (qEnvironmentVariableIsSet("CHATWIN_NO_ASK_MCP")) return QJsonArray{};
+    if (qEnvironmentVariableIsSet("BAOZI_NO_ASK_MCP")) return QJsonArray{};
 
-    QString askd = qEnvironmentVariable("CHATWIN_ASKD");
+    QString askd = qEnvironmentVariable("BAOZI_ASKD");
     if (askd.isEmpty()) {
         const QString inTree = QDir::homePath() +
             QStringLiteral("/Documents/Voice stack/work/vs300/tools/ask-gateway/askd");
@@ -80,11 +80,11 @@ void AcpClient::start(const QString &cwd, const QString &resumeSid) {
     // 由 Baozi 自己的权限卡应答——这是协议义务，不能悬空。
     // 运行期不热切换：那要把"我超时了"跨进程回传再塞回 JSON-RPC 流，
     // 竞态点多，收益只是省一次重开。
-    QString agent = qEnvironmentVariable("CHATWIN_DOUBAO");
+    QString agent = qEnvironmentVariable("BAOZI_DOUBAO");
     bool viaAsk = false;
     if (agent.isEmpty()) {
-        if (!qEnvironmentVariableIsSet("CHATWIN_FORCE_LOCAL") && askdAlive(220)) {
-            QString proxy = qEnvironmentVariable("CHATWIN_ACP_PROXY");
+        if (!qEnvironmentVariableIsSet("BAOZI_FORCE_LOCAL") && askdAlive(220)) {
+            QString proxy = qEnvironmentVariable("BAOZI_ACP_PROXY");
             if (proxy.isEmpty()) {
                 // 优先用装到 PATH 的 Rust 代理（DEB 安装到 /usr/bin/acp-ask-proxy）
                 proxy = QStandardPaths::findExecutable(QStringLiteral("acp-ask-proxy"));

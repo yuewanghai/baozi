@@ -104,7 +104,7 @@ ChatBridge::ChatBridge(AcpClient *acp, SessionRegistry *reg, QObject *parent)
     m_modelLast = cfgGet(QStringLiteral("baozi_model_last")).toString();
     // 上限可被环境变量或界面配置覆盖，方便内存紧的机器降到 2
     bool ok = false;
-    int want = qEnvironmentVariableIntValue("CHATWIN_POOL", &ok);
+    int want = qEnvironmentVariableIntValue("BAOZI_POOL", &ok);
     if (!ok) want = cfgGet(QStringLiteral("baozi_pool_max")).toInt();
     if (want >= 2 && want <= 12) m_poolMax = want;
     // 打断是个请求，不是命令：agent 卡在工具里时可能几分钟不回 cancelled。
@@ -374,7 +374,7 @@ void ChatBridge::attachClient(AcpClient *c) {
                 if (be.cli.isEmpty())
                     scheduleBind(sid, c->cwd(), m_firstBySid.value(sid));
             }
-            if (qEnvironmentVariableIsSet("CHATWIN_TIMING"))
+            if (qEnvironmentVariableIsSet("BAOZI_TIMING"))
                 qWarning().noquote() << QStringLiteral("[bg] done %1 reason=%2").arg(sid.left(8)).arg(reason);
             if (!sid.isEmpty()) m_reg->touch(sid, QString());
             pushBgState(sid);
@@ -466,7 +466,7 @@ void ChatBridge::parkActive(bool dirty) {
     m_pool[sid] = c;
     touchLru(sid);
     if (c->busy()) { m_bg[sid].running = true; m_bg[sid].unread = false; }
-    if (qEnvironmentVariableIsSet("CHATWIN_TIMING"))
+    if (qEnvironmentVariableIsSet("BAOZI_TIMING"))
         qWarning().noquote() << QStringLiteral("[bg] park %1 busy=%2 sid=%3")
                                     .arg(sid.left(8)).arg(c->busy()).arg(c->sessionId().left(8));
     trimPool();
@@ -723,7 +723,7 @@ void ChatBridge::flushStream() {
     pushNow(QJsonObject{{"t", kind}, {"text", text}});
     // 一轮结束时把合并比打出来：正常应该 8~15 倍，接近 1 说明服务端本来就慢。
     if (kind == QLatin1String("chunk") && m_streamIn > 50 && m_streamIn % 200 == 0
-        && qEnvironmentVariableIsSet("CHATWIN_TIMING"))
+        && qEnvironmentVariableIsSet("BAOZI_TIMING"))
         qWarning().noquote() << QStringLiteral("[stream] %1 条 -> %2 次推送（%3x）")
                                     .arg(m_streamIn).arg(m_streamOut)
                                     .arg(double(m_streamIn) / qMax(1, m_streamOut), 0, 'f', 1);
@@ -882,7 +882,7 @@ void ChatBridge::scheduleBind(const QString &uuid, const QString &cwd, const QSt
     if (ft.isEmpty()) return;
     m_bindMeta[uuid] = qMakePair(cwd, ft);
     if (!m_bindQueue.contains(uuid)) m_bindQueue.append(uuid);
-    if (qEnvironmentVariableIsSet("CHATWIN_TIMING"))
+    if (qEnvironmentVariableIsSet("BAOZI_TIMING"))
         qWarning().noquote() << QStringLiteral("[bind] 入队 %1 @%2")
                                     .arg(uuid.left(8), QTime::currentTime().toString("hh:mm:ss.zzz"));
     if (m_bindPump && !m_bindRunning) m_bindPump->start(4000);   // 先让这一轮彻底结束、界面静下来
@@ -903,13 +903,13 @@ void ChatBridge::pumpBind() {
     for (const RegEntry &x : m_reg->entries())
         if (!x.cli.isEmpty() && !before.contains(x.cli)) before.append(x.cli);
     m_bindRunning = true;
-    if (qEnvironmentVariableIsSet("CHATWIN_TIMING"))
+    if (qEnvironmentVariableIsSet("BAOZI_TIMING"))
         qWarning().noquote() << QStringLiteral("[bind] 开始 %1 @%2")
                                     .arg(uuid.left(8), QTime::currentTime().toString("hh:mm:ss.zzz"));
     m_reg->bindAsync(uuid, meta.first, meta.second, before, this,
                      [this, uuid](const QString &cli) {
         m_bindRunning = false;
-        if (qEnvironmentVariableIsSet("CHATWIN_TIMING"))
+        if (qEnvironmentVariableIsSet("BAOZI_TIMING"))
             qWarning().noquote() << QStringLiteral("[bind] 结束 %1 -> %2 @%3")
                                         .arg(uuid.left(8),
                                              cli.isEmpty() ? QStringLiteral("未绑上") : cli,
@@ -939,7 +939,7 @@ void ChatBridge::syncServerMeta() {
         }
         const int changed = m_reg->applyServerMeta(v);
         if (changed) emitSessions();
-        if (qEnvironmentVariableIsSet("CHATWIN_TIMING"))
+        if (qEnvironmentVariableIsSet("BAOZI_TIMING"))
             qWarning().noquote() << QStringLiteral("[srv] 服务端 %1 条，登记簿改动 %2 条")
                                         .arg(v.size()).arg(changed);
     });
@@ -951,7 +951,7 @@ void ChatBridge::pruneGhostsSoon() {
     for (auto it = m_bg.constBegin(); it != m_bg.constEnd(); ++it)
         if (it.value().running || it.value().waiting) keep.append(it.key());
     const int n = m_reg->pruneGhosts(keep);
-    if (n && qEnvironmentVariableIsSet("CHATWIN_TIMING"))
+    if (n && qEnvironmentVariableIsSet("BAOZI_TIMING"))
         qWarning().noquote() << QStringLiteral("[reg] 清掉 %1 条空壳记录").arg(n);
     if (n) emitSessions();
 }
@@ -962,7 +962,7 @@ void ChatBridge::openSession(const QString &uuid) {
         note(QStringLiteral("上一轮还在打断中，等它停下来再切"));
         return;
     }
-    if (qEnvironmentVariableIsSet("CHATWIN_TIMING"))
+    if (qEnvironmentVariableIsSet("BAOZI_TIMING"))
         qWarning().noquote() << QStringLiteral("[bg] switch -> %1；旧实例 busy=%2 sid=%3")
                                     .arg(uuid.left(8)).arg(m_acp->busy())
                                     .arg(m_acp->sessionId().left(8));
@@ -989,7 +989,7 @@ void ChatBridge::openSession(const QString &uuid) {
 }
 
 void ChatBridge::openSessionAt(const QString &uuid, const QString &cwd) {
-    QElapsedTimer t_open; if (qEnvironmentVariableIsSet("CHATWIN_TIMING")) t_open.start();
+    QElapsedTimer t_open; if (qEnvironmentVariableIsSet("BAOZI_TIMING")) t_open.start();
     const RegEntry e = m_reg->findUuid(uuid);
     if (e.uuid.isEmpty()) return;
     if (!QDir(cwd).exists()) { note(QStringLiteral("目录不存在：%1").arg(cwd)); return; }
@@ -1023,7 +1023,7 @@ void ChatBridge::openSessionAt(const QString &uuid, const QString &cwd) {
         });
         ld->start();
     }
-    if (qEnvironmentVariableIsSet("CHATWIN_TIMING"))
+    if (qEnvironmentVariableIsSet("BAOZI_TIMING"))
         qWarning().noquote() << QStringLiteral("[tm] switch 画完（预填转后台）+%1ms").arg(t_open.elapsed());
     m_reg->touch(uuid, e.mode);
     m_current = uuid;
@@ -1054,7 +1054,7 @@ void ChatBridge::openSessionAt(const QString &uuid, const QString &cwd) {
         if (!modes.isEmpty())
             push(QJsonObject{{"t", "mode"}, {"current", warm->mode()}, {"available", modes}});
         push(QJsonObject{{"t", "state"}, {"state", "idle"}});
-        if (qEnvironmentVariableIsSet("CHATWIN_TIMING"))
+        if (qEnvironmentVariableIsSet("BAOZI_TIMING"))
             qWarning().noquote() << QStringLiteral("[tm] 热实例接管 +%1ms").arg(t_open.elapsed());
         return;
     }
@@ -1068,7 +1068,7 @@ void ChatBridge::openSessionAt(const QString &uuid, const QString &cwd) {
     AcpClient *cold = spawnClient();
     activate(cold);
     cold->start(cwd, uuid);
-    if (qEnvironmentVariableIsSet("CHATWIN_TIMING"))
+    if (qEnvironmentVariableIsSet("BAOZI_TIMING"))
         qWarning().noquote() << QStringLiteral("[tm] 冷启动派出 +%1ms").arg(t_open.elapsed());
 }
 

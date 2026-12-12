@@ -2082,7 +2082,7 @@ int main(int argc, char **argv) {
         };
         // 与真正启动会话共用 agentBin()：诊断和运行不许用两套解析
         const QString bin = agentBin();
-        const QString src = qEnvironmentVariableIsSet("CHATWIN_DOUBAO") ? QStringLiteral("CHATWIN_DOUBAO")
+        const QString src = qEnvironmentVariableIsSet("BAOZI_DOUBAO") ? QStringLiteral("BAOZI_DOUBAO")
                                                                         : QStringLiteral("自动解析");
         line(bin.isEmpty() ? QStringLiteral("✗") : QStringLiteral("✓"), QStringLiteral("doubao"),
              bin.isEmpty() ? QString::fromUtf8("未找到：装 CLI，或把它放进 PATH")
@@ -2174,8 +2174,26 @@ int main(int argc, char **argv) {
         cwdFallback = true;
         cwd = QString::fromUtf8(qgetenv("HOME"));
     }
+    // --demo：把 agent 换成随包分发的演示体（真 ACP，假模型）。
+    // 目的是让没有 doubao 账号的人（例如商店审核）也能看到完整链路，
+    // 而不是靠截图。只影响本次进程，不写任何全局配置。
+    const bool demoMode = args.contains(QStringLiteral("--demo"));
+    if (demoMode) {
+        const QStringList cands = {
+            QCoreApplication::applicationDirPath() + QStringLiteral("/demo_agent.py"),
+            QStringLiteral("/usr/lib/baozi/demo_agent.py"),
+            QCoreApplication::applicationDirPath() + QStringLiteral("/tests/demo_agent.py"),
+            QDir::currentPath() + QStringLiteral("/tests/demo_agent.py"),
+        };
+        for (const QString &p : cands) {
+            if (QFileInfo(p).isFile()) { qputenv("BAOZI_DOUBAO", p.toUtf8()); break; }
+        }
+        // 演示不需要 Ask 中转，走本地，权限卡才是本窗口自己画的
+        qputenv("BAOZI_FORCE_LOCAL", "1");
+    }
     const QString title = args.contains("--title") ? args.value(args.indexOf("--title") + 1)
-                                                   : QStringLiteral(BRAND_NAME);
+                                                   : (demoMode ? QString::fromUtf8(BRAND_NAME " · 演示")
+                                                               : QStringLiteral(BRAND_NAME));
     std::shared_ptr<bool> autoPromptOnce, autoPrompt2Once;
     const QString autoPrompt = args.contains("--autoprompt") ? args.value(args.indexOf("--autoprompt") + 1) : QString();
     const QString autoPrompt2 = args.contains("--autoprompt2") ? args.value(args.indexOf("--autoprompt2") + 1) : QString();
@@ -2309,8 +2327,8 @@ int main(int argc, char **argv) {
         };
     pane->onClose = [applyPanel] { applyPanel(false, QString()); };
     pane->onFloating = [gtr](bool f) { if (f) gtr->hide(); else gtr->show(); };
-    // 自动化验证：CHATWIN_FLOAT=1 时预览打开后自动弹出，省得靠模拟点击按钮
-    if (qEnvironmentVariableIsSet("CHATWIN_FLOAT"))
+    // 自动化验证：BAOZI_FLOAT=1 时预览打开后自动弹出，省得靠模拟点击按钮
+    if (qEnvironmentVariableIsSet("BAOZI_FLOAT"))
         {
         auto *ft = new QTimer(pane);
         ft->setInterval(700);
@@ -2318,7 +2336,7 @@ int main(int argc, char **argv) {
             if (pane->isVisible() && !pane->isFloating()) {
                 ft->stop();
                 pane->floatOut();
-                if (qEnvironmentVariable("CHATWIN_FLOAT") == QStringLiteral("2"))
+                if (qEnvironmentVariable("BAOZI_FLOAT") == QStringLiteral("2"))
                     QTimer::singleShot(6000, pane, [pane] { pane->floatIn(); });
             }
         });

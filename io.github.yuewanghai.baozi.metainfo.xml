@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.yuewanghai.baozi</id>
+  <name>Baozi</name>
+  <summary>A desktop window for an ACP agent</summary>
+  <summary xml:lang="zh-CN">给 ACP Agent 用的桌面会话窗</summary>
+
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+
+  <description>
+    <p>
+      Baozi is a Qt 6 desktop client for an agent that speaks ACP (Agent Client
+      Protocol). One window is one session; the input box stays usable while the
+      agent is working, queued messages are sent after the current turn, and every
+      tool call becomes a step with its own state, duration and collapsible output.
+    </p>
+    <p xml:lang="zh-CN">
+      Baozi 是一个说 ACP（Agent Client Protocol）的桌面客户端。一个窗口就是一个会话：
+      Agent 干活时输入框照样可用，排队的消息在本轮结束后发出；每次工具调用都是一个带状态、
+      耗时和可折叠输出的步骤，不再是终端里滚过去的一行。
+    </p>
+    <p>
+      Permission requests arrive as cards with four answers, and destructive (L3)
+      operations require a press-and-hold. Privilege escalation is never granted
+      from the agent side: the agent subprocess runs with NoNewPrivs, so the host
+      performs sudo/pkexec itself and reports the result to you, not to the agent.
+    </p>
+    <p xml:lang="zh-CN">
+      权限请求以卡片形式出现，四档作答；高危（L3）操作必须按住确认。提权永远不由 Agent
+      侧完成：Agent 子进程跑在 NoNewPrivs 下，由宿主自己执行 sudo/pkexec，结果给你，
+      不回灌给 Agent。
+    </p>
+  </description>
+
+  <launchable type="desktop-id">baozi.desktop</launchable>
+
+  <url type="homepage">https://github.com/yuewanghai/baozi</url>
+  <url type="bugtracker">https://github.com/yuewanghai/baozi/issues</url>
+  <url type="vcs-browser">https://github.com/yuewanghai/baozi</url>
+
+  <developer id="io.github.yuewanghai">
+    <name>yuewanghai</name>
+  </developer>
+
+  <categories>
+    <category>Development</category>
+    <category>Utility</category>
+  </categories>
+
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/yuewanghai/baozi/main/docs/screenshots/02-timeline.png</image>
+      <caption>一个窗口一个会话，工具调用是带状态的步骤</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/yuewanghai/baozi/main/docs/screenshots/03-permission.png</image>
+      <caption>权限卡片四档，高危操作要求按住确认</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/yuewanghai/baozi/main/docs/screenshots/01-empty.png</image>
+      <caption>新建会话：工作空间、模型与思考强度</caption>
+    </screenshot>
+  </screenshots>
+
+  <releases>
+    <release version="0.9.16" date="2026-12-12">
+      <description>
+        <p>Renamed to Baozi; own config directory; bundled --demo mode.</p>
+        <p xml:lang="zh-CN">更名为 Baozi；自管配置目录；随包提供 --demo 演示模式。</p>
+      </description>
+    </release>
+    <release version="0.9.15" date="2026-12-11">
+      <description>
+        <p>Session registry, preview window, privilege handover to the host.</p>
+        <p xml:lang="zh-CN">会话登记簿、预览窗、提权移交宿主。</p>
+      </description>
+    </release>
+  </releases>
+
+  <content_rating type="oars-1.1"/>
+
+  <requires>
+    <display_length compare="ge">700</display_length>
+  </requires>
+</component>

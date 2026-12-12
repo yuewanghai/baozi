@@ -45,11 +45,16 @@ for s in 16 24 32 48 64 128 256 512; do
 done
 
 rm -rf "$ROOT"
-mkdir -p "$ROOT/DEBIAN" "$ROOT/usr/bin" "$ROOT/usr/lib/baozi" "$ROOT/usr/share/applications"
+mkdir -p "$ROOT/DEBIAN" "$ROOT/usr/bin" "$ROOT/usr/lib/baozi" \
+         "$ROOT/usr/share/applications" "$ROOT/usr/share/metainfo"
 
 install -m 755 "$DIR/baozi" "$ROOT/usr/bin/baozi"
 install -m 755 "$DIR/proxy-rs/target/release/acp-ask-proxy" "$ROOT/usr/bin/acp-ask-proxy"
 install -m 644 "$DIR/qwebchannel.js" "$ROOT/usr/lib/baozi/qwebchannel.js"
+# 演示 agent：--demo 用的假模型，走真 ACP 协议
+install -m 755 "$DIR/tests/demo_agent.py" "$ROOT/usr/lib/baozi/demo_agent.py"
+install -m 644 "$DIR/io.github.yuewanghai.baozi.metainfo.xml" \
+    "$ROOT/usr/share/metainfo/io.github.yuewanghai.baozi.metainfo.xml"
 
 # 体积优先：这两个二进制都是动态链接，strip 不影响运行
 strip --strip-unneeded "$ROOT/usr/bin/baozi" 2>/dev/null || true
@@ -97,9 +102,10 @@ Section: utils
 Priority: optional
 Architecture: amd64
 Depends: libqt6core6 | libqt6core6t64, libqt6gui6 | libqt6gui6t64, libqt6widgets6 | libqt6widgets6t64, libqt6network6 | libqt6network6t64, libqt6webenginewidgets6 | libqt6webenginewidgets6t64, libqt6webenginecore6 | libqt6webenginecore6t64, libqt6webchannel6 | libqt6webchannel6t64, libx11-6
-Suggests: nodejs
+Suggests: nodejs, python3
 Installed-Size: ${SIZE}
-Maintainer: yuewanghai <yuewanghai@local>
+Homepage: https://github.com/yuewanghai/baozi
+Maintainer: yuewanghai <yuewanghai@users.noreply.github.com>
 Description: Baozi - ACP desktop session client
  A Qt6/WebEngine desktop front-end for the Doubao CLI ACP server.
  Bundles acp-ask-proxy, a Rust man-in-the-middle that turns
@@ -108,6 +114,8 @@ Description: Baozi - ACP desktop session client
  .
  Requires the Doubao CLI (doubao) to be installed and logged in on the
  same machine. Run "baozi --doctor" to check the environment.
+ Run "baozi --demo" to try the interface with a bundled demo agent
+ (real ACP, no account needed).
 CONTROL
 
 chmod 644 "$ROOT/DEBIAN/control"

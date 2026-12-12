@@ -13,6 +13,8 @@ Baozi (C++/Qt6) ──stdio ACP──▶ agent (doubao acp serve)
       └─▶ WebEngine UI (HTML/CSS/JS in res/)
 ```
 
+![Baozi: one window, one session, tool calls as steps](docs/screenshots/02-timeline.png)
+
 ## What it does
 
 - **One window = one ACP session.** Session state, transcript header, model and reasoning level live in that window. Switching workspace kills the session and starts a new one — because a workspace *is* a session in ACP.
@@ -86,6 +88,30 @@ State lives in `~/.config/baozi/` (config) and `~/.local/share/baozi/` (registry
 - `install.sh` in this repo is an early copy of ask-gateway's installer and still points at the old monorepo layout (`tools/askd/...`). Use `package_deb.sh` for installs.
 - No sandbox around tool execution beyond what the agent itself enforces.
 
+## Try it without an account
+
+```bash
+baozi --demo
+```
+
+`--demo` swaps the agent for a bundled one (`tests/demo_agent.py`, installed to
+`/usr/lib/baozi/demo_agent.py`). It speaks real ACP over stdio — same transport,
+same UI — but the model is scripted. You get a timeline, a permission card and the
+L3 hold without touching an account. `DEMO_MODE=permission` makes it stop at the
+card; the default runs to the end of the turn.
+
+## Related project
+
+- **[ask-gateway](https://github.com/yuewanghai/ask-gateway)** — the decision gateway.
+  When the agent needs *which one* rather than *may I*, Baozi hands the question to
+  Ask, which owns its own window, time bar and scope rules. Both are MIT.
+
+## Links
+
+- Repository: https://github.com/yuewanghai/baozi
+- Issues: https://github.com/yuewanghai/baozi/issues
+- Screenshots: `docs/screenshots/`
+
 ## License
 
-No license file yet, which means all rights reserved by default. Open an issue if you want to reuse this and we will pick one.
+MIT — see [LICENSE](LICENSE). Copyright (c) 2026 yuewanghai.

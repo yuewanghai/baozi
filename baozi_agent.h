@@ -10,9 +10,9 @@
 #include <QString>
 #include <unistd.h>
 
-// 顺序：CHATWIN_DOUBAO → PATH → /usr/local/bin/doubao → ~/.local/bin/doubao
+// 顺序：BAOZI_DOUBAO → PATH → /usr/local/bin/doubao → ~/.local/bin/doubao
 static inline QString agentBin() {
-    const QString env = qEnvironmentVariable("CHATWIN_DOUBAO");
+    const QString env = qEnvironmentVariable("BAOZI_DOUBAO");
     if (!env.isEmpty() && QFile::exists(env)) return env;
     QString p = QStandardPaths::findExecutable(QStringLiteral("doubao"));
     if (!p.isEmpty()) return p;

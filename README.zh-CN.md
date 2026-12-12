@@ -13,6 +13,8 @@ Baozi（C++/Qt6）──stdio ACP──▶ agent（doubao acp serve）
       └─▶ WebEngine UI（res/ 下的 HTML/CSS/JS）
 ```
 
+![Baozi：一个窗口一个会话，工具调用是带状态的步骤](docs/screenshots/02-timeline.png)
+
 ## 它做什么
 
 - **一个窗口 = 一个 ACP 会话。** 会话状态、转录、模型和思考强度都挂在这个窗口上。换工作空间等于杀掉会话重开——因为在 ACP 里工作空间就是会话。
@@ -86,6 +88,29 @@ sudo dpkg -i baozi_0.9.16_amd64.deb
 - 仓库里的 `install.sh` 是 ask-gateway 安装脚本的早期副本，路径仍指向旧的单仓布局（`tools/askd/...`）。安装请用 `package_deb.sh`。
 - 除 Agent 自身的约束外，工具执行没有额外沙箱。
 
+## 不登录也能看
+
+```bash
+baozi --demo
+```
+
+`--demo` 把 agent 换成随包的演示体（`tests/demo_agent.py`，安装到
+`/usr/lib/baozi/demo_agent.py`）。它说的是真的 ACP，走同一条 stdio 传输、同一套界面，
+只是模型是写死的：时间线、权限卡、L3 按住确认都能看到，不消耗账号，也不需要登录。
+`DEMO_MODE=permission` 让它停在权限卡上，默认跑完一整轮。
+
+## 姊妹项目
+
+- **[ask-gateway](https://github.com/yuewanghai/ask-gateway)** —— 决策网关。
+  Agent 需要的是“选哪个”而不是“能不能”时，Baozi 把问题交给 Ask，由它管自己的窗口、
+  时间条和作用域。两个项目都是 MIT。
+
+## 链接
+
+- 仓库：https://github.com/yuewanghai/baozi
+- 问题反馈：https://github.com/yuewanghai/baozi/issues
+- 截图：`docs/screenshots/`
+
 ## 许可
 
-暂未选择许可证，按默认即保留所有权利。若要复用，请先开 issue，我们再定一个。
+MIT，见 [LICENSE](LICENSE)。Copyright (c) 2026 yuewanghai。
